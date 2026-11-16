@@ -1,0 +1,42 @@
+# Gradle & Kotlin build caches
+.gradle/
+.kotlin/
+/build/
+/app/build/
+**/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine & IDE config
+/local.properties
+*.iml
+/.idea/
+.vscode/
+.DS_Store
+**/.DS_Store
+*.swp
+*~
+
+# Signing secrets & certificates (NEVER commit)
+keystore.properties
+release.keystore
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+
+# Built binaries & deliverables
+deliverables/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Logs & dumps
+*.log
+*.hprof
+hs_err_pid*
+replay_pid*
