@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Tracker</string>
+    <string name="quick_add_title">Quick Add</string>
+    <string name="tile_label">Add Expense</string>
+    <string name="widget_description">Quickly add an expense</string>
+    <string name="notif_channel_persistent">Quick Add</string>
+    <string name="notif_channel_persistent_desc">Persistent quick-add notification with inline reply</string>
+    <string name="notif_channel_capture">Auto-Captured Expenses</string>
+    <string name="notif_channel_capture_desc">Quiet notifications when SMS or UPI payments are captured</string>
+    <string name="notif_channel_review">Nightly Review</string>
+    <string name="notif_channel_review_desc">Daily reminder when expenses need categorization</string>
+    <string name="notif_channel_alerts">Budget &amp; Insights Alerts</string>
+    <string name="notif_channel_alerts_desc">Budget thresholds, bill reminders, and weekly summary</string>
+    <string name="notification_listener_label">Tracker UPI Capture</string>
+</resources>
