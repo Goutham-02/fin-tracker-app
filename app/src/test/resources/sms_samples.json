@@ -1,0 +1,257 @@
+[
+  {
+    "name": "HDFC UPI Debit to Swiggy",
+    "sender": "VM-HDFCBK-S",
+    "body": "Sent Rs.340.00 from HDFC Bank A/C *1234 to swiggy@okicici on 01/12/26. UPI Ref 634512890123. Avl Bal Rs.18,450.50",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 34000,
+    "expectedMerchantContains": "Swiggy",
+    "expectedLast4": "1234",
+    "expectedRefNo": "634512890123"
+  },
+  {
+    "name": "SBI UPI Debit",
+    "sender": "JD-SBIUPI-T",
+    "body": "Dear UPI user A/C X5678 debited by 185.0 on date 01Dec26 trf to Zomato Refno 509812345678. If not u? call 1800111109.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 18500,
+    "expectedMerchantContains": "Zomato",
+    "expectedLast4": "5678",
+    "expectedRefNo": "509812345678"
+  },
+  {
+    "name": "ICICI Credit Card Spend",
+    "sender": "AX-ICICIB",
+    "body": "INR 1,299.00 spent on ICICI Bank Card XX9012 on 01-Dec-26 at AMAZON PAY INDIA. Avl Lmt INR 85,000.00.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 129900,
+    "expectedMerchantContains": "Amazon",
+    "expectedLast4": "9012"
+  },
+  {
+    "name": "Axis Debit Card POS Spend",
+    "sender": "AD-AXISBK-S",
+    "body": "Spent INR 450 on Axis Bank Card no. XX4321 at STARBUCKS BLR on 01-12-2026. Avl bal INR 12340.00",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 45000,
+    "expectedMerchantContains": "Starbucks",
+    "expectedLast4": "4321"
+  },
+  {
+    "name": "Kotak UPI Debit Info",
+    "sender": "VM-KOTAKB-S",
+    "body": "Rs.649.00 debited from Kotak Bank A/c XX7788 on 01-12-26 via UPI. Info: BLINKIT. UPI Ref: 441234567890.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 64900,
+    "expectedMerchantContains": "Blinkit",
+    "expectedLast4": "7788",
+    "expectedRefNo": "441234567890"
+  },
+  {
+    "name": "HDFC UPI Credit Received",
+    "sender": "VM-HDFCBK-S",
+    "body": "Rs.2,500.00 credited to HDFC Bank A/c XX1234 on 01-12-26 by rahul.sharma@okaxis (UPI Ref No 998877665544).",
+    "expectedOutcome": "PARSED",
+    "expectedType": "INCOME",
+    "expectedAmountPaise": 250000,
+    "expectedLast4": "1234",
+    "expectedRefNo": "998877665544"
+  },
+  {
+    "name": "SBI Salary NEFT Credit",
+    "sender": "AX-SBIINB-S",
+    "body": "Your A/C X5678 has been credited with INR 95,000.00 on 01/12/26 towards NEFT Salary by ACME TECH PVT LTD. Ref No NEFT99881122.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "INCOME",
+    "expectedAmountPaise": 9500000,
+    "expectedLast4": "5678",
+    "expectedRefNo": "NEFT99881122"
+  },
+  {
+    "name": "ICICI IMPS Transfer Out",
+    "sender": "AX-ICICIB-S",
+    "body": "ICICI Bank Acct XX9012 debited for Rs 5,000.00 on 01-Dec-26; Ramesh Kumar credited. IMPS Ref 412345678901.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 500000,
+    "expectedLast4": "9012",
+    "expectedRefNo": "412345678901"
+  },
+  {
+    "name": "ATM Cash Withdrawal HDFC",
+    "sender": "VM-HDFCBK-S",
+    "body": "Rs.3,000.00 withdrawn at ATM from HDFC Bank A/c XX1234 on 01-12-26. Avl Bal Rs.15,450.50.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 300000,
+    "expectedMerchantContains": "ATM",
+    "expectedLast4": "1234"
+  },
+  {
+    "name": "ATM Cash Withdrawal SBI",
+    "sender": "JD-SBIPSG-S",
+    "body": "Dear Customer, INR 2000.00 withdrawn using SBI Debit Card XX5678 at ATM WDL on 01Dec26. Avl Bal INR 10000.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 200000,
+    "expectedMerchantContains": "ATM",
+    "expectedLast4": "5678"
+  },
+  {
+    "name": "EMI Debit",
+    "sender": "AD-HDFCBK-S",
+    "body": "EMI of Rs.14,500.00 debited from HDFC A/c XX1234 towards BAJAJ FINANCE LOAN on 01-12-26. Ref EMI887766.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 1450000,
+    "expectedLast4": "1234",
+    "expectedRefNo": "EMI887766"
+  },
+  {
+    "name": "Credit Card Bill Payment",
+    "sender": "AX-ICICIB-S",
+    "body": "Rs.18,200.00 debited from A/c XX9012 towards Credit Card Bill Payment via CRED. Ref 776655443322.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "TRANSFER",
+    "expectedAmountPaise": 1820000,
+    "expectedLast4": "9012",
+    "expectedRefNo": "776655443322"
+  },
+  {
+    "name": "Credit Card Payment Received",
+    "sender": "VM-HDFCCC-S",
+    "body": "Payment received for Credit Card XX8899 of Rs.12,000.00 on 01-12-26. Ref CC11223344.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "TRANSFER",
+    "expectedAmountPaise": 1200000,
+    "expectedLast4": "8899"
+  },
+  {
+    "name": "Self Account Transfer",
+    "sender": "AD-AXISBK-S",
+    "body": "INR 10,000.00 debited from A/c XX4321 for self transfer to own account XX1234. Ref 334455667788.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "TRANSFER",
+    "expectedAmountPaise": 1000000,
+    "expectedLast4": "4321"
+  },
+  {
+    "name": "Wallet Top-up Paytm",
+    "sender": "VM-HDFCBK-S",
+    "body": "Rs.1,000.00 debited from A/c XX1234 towards Paytm wallet load. UPI Ref 556677889900.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "TRANSFER",
+    "expectedAmountPaise": 100000,
+    "expectedLast4": "1234"
+  },
+  {
+    "name": "FASTag Recharge Transfer",
+    "sender": "AX-ICICIB-S",
+    "body": "INR 500.00 debited from ICICI A/c XX9012 for FASTag recharge. Ref 112299887766.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "TRANSFER",
+    "expectedAmountPaise": 50000,
+    "expectedLast4": "9012"
+  },
+  {
+    "name": "UPI Refund Reversal",
+    "sender": "VM-HDFCBK-S",
+    "body": "Rs.340.00 has been refunded to your HDFC A/c XX1234 for reversed txn at Swiggy. UPI Ref 634512890123.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "REFUND",
+    "expectedAmountPaise": 34000,
+    "expectedLast4": "1234",
+    "expectedRefNo": "634512890123"
+  },
+  {
+    "name": "Card Reversal Credited Back",
+    "sender": "AD-AXISBK-S",
+    "body": "Reversal of INR 799.00 credited back to Axis Card XX4321 from MYNTRA. Ref RRN55443322.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "REFUND",
+    "expectedAmountPaise": 79900,
+    "expectedLast4": "4321"
+  },
+  {
+    "name": "Failed UPI Transaction Ignored",
+    "sender": "VM-HDFCBK-S",
+    "body": "Your UPI txn of Rs.500.00 to swiggy@okicici from A/c XX1234 failed due to insufficient balance.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Declined Card Transaction Ignored",
+    "sender": "AX-ICICIB-S",
+    "body": "Transaction of INR 4,500 on ICICI Card XX9012 at FLIPKART was declined.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "OTP SMS Ignored",
+    "sender": "VM-HDFCBK-S",
+    "body": "482910 is your OTP for transaction of Rs.1,500.00 at Amazon. Do not share this OTP with anyone.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "One Time Password Ignored",
+    "sender": "JD-SBIINB-S",
+    "body": "Use One Time Password 991122 to authorize payment of INR 2,000 on IRCTC.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Loan Offer Promo Ignored",
+    "sender": "AD-AXISBK-P",
+    "body": "Congratulations! You are eligible for a pre-approved Personal Loan of Rs.5,00,000. Apply now!",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Cashback Offer Promo Ignored",
+    "sender": "VM-ICICIB-P",
+    "body": "Exclusive offer! Get flat 10% off and cashback up to Rs.500 on ICICI Credit Card spend.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Balance Only Alert Ignored",
+    "sender": "JD-SBIINB-S",
+    "body": "Your A/c XX5678 available balance is Rs.42,100.25 as on 01-12-26.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Statement Ready Notice Ignored",
+    "sender": "VM-HDFCCC-S",
+    "body": "Your HDFC Credit Card XX8899 e-statement is generated. Total due Rs.12,400 due on 18-Dec-26.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Payment Due Reminder Ignored",
+    "sender": "AX-ICICIB-S",
+    "body": "Reminder: Minimum due of INR 1,200 on ICICI Card XX9012 is due on 15-Dec-26. Kindly pay on time.",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "Non-Bank Personal Sender Ignored",
+    "sender": "+919876543210",
+    "body": "Sent Rs.500 to you via GPay just now",
+    "expectedOutcome": "IGNORED"
+  },
+  {
+    "name": "IDFC First UPI Debit",
+    "sender": "AD-IDFCFB-S",
+    "body": "INR 249.50 debited from IDFC FIRST A/c XX3311 on 01-12-26 via UPI to uber@paytm. Ref No 889900112233.",
+    "expectedOutcome": "PARSED",
+    "expectedType": "EXPENSE",
+    "expectedAmountPaise": 24950,
+    "expectedMerchantContains": "Uber",
+    "expectedLast4": "3311",
+    "expectedRefNo": "889900112233"
+  },
+  {
+    "name": "Unparseable Transaction Queued",
+    "sender": "VM-HDFCBK-S",
+    "body": "HDFC Bank Alert: A/c XX1234 transaction processed at merchant outlet. Check netbanking for details.",
+    "expectedOutcome": "UNPARSED"
+  }
+]
