@@ -16,6 +16,7 @@ object DateTimeUtils {
     private val dayHeaderFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
     private val fullDateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
     private val yearMonthKeyFormatter = DateTimeFormatter.ofPattern("yyyy-MM", Locale.ENGLISH)
+    private val backupFileTimestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ENGLISH)
 
     fun currentYearMonth(): YearMonth = YearMonth.now(zone)
 
@@ -51,6 +52,10 @@ object DateTimeUtils {
         return Instant.ofEpochMilli(timestampMs).atZone(zone).format(fullDateTimeFormatter)
     }
 
+    fun formatBackupTimestamp(timestampMs: Long = System.currentTimeMillis()): String {
+        return Instant.ofEpochMilli(timestampMs).atZone(zone).format(backupFileTimestampFormatter)
+    }
+
     fun formatDayHeader(timestampMs: Long): String {
         val date = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalDate()
         val today = LocalDate.now(zone)
@@ -65,12 +70,14 @@ object DateTimeUtils {
         return Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalDate()
     }
 
-    fun greeting(): String {
+    fun greeting(userName: String = ""): String {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return when {
+        val base = when {
             hour < 12 -> "Good morning"
             hour < 17 -> "Good afternoon"
             else -> "Good evening"
         }
+        val clean = userName.trim()
+        return if (clean.isNotEmpty()) "$base, $clean" else base
     }
 }

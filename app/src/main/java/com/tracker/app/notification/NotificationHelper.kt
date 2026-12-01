@@ -22,9 +22,10 @@ import com.tracker.app.receiver.TransactionActionReceiver
 import com.tracker.app.ui.add.QuickAddActivity
 
 object NotificationHelper {
-    const val CHANNEL_PERSISTENT = "tracker_persistent_quick_add_v3"
+    const val CHANNEL_PERSISTENT = "tracker_persistent_quick_add_v4"
     private const val LEGACY_CHANNEL_PERSISTENT_V1 = "tracker_persistent_quick_add"
     private const val LEGACY_CHANNEL_PERSISTENT_V2 = "tracker_persistent_quick_add_v2"
+    private const val LEGACY_CHANNEL_PERSISTENT_V3 = "tracker_persistent_quick_add_v3"
     const val CHANNEL_CAPTURE = "tracker_auto_capture"
     const val CHANNEL_REVIEW = "tracker_nightly_review"
     const val CHANNEL_ALERTS = "tracker_budget_alerts"
@@ -39,11 +40,12 @@ object NotificationHelper {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.deleteNotificationChannel(LEGACY_CHANNEL_PERSISTENT_V1)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_PERSISTENT_V2)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_PERSISTENT_V3)
         val channels = listOf(
             NotificationChannel(
                 CHANNEL_PERSISTENT,
                 context.getString(R.string.notif_channel_persistent),
-                NotificationManager.IMPORTANCE_MIN
+                NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = context.getString(R.string.notif_channel_persistent_desc)
                 setSound(null, null)
@@ -131,6 +133,7 @@ object NotificationHelper {
         )
             .addRemoteInput(remoteInput)
             .setAllowGeneratedReplies(false)
+            .setShowsUserInterface(false)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .build()
 
@@ -151,7 +154,7 @@ object NotificationHelper {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .addAction(replyAction)
             .addAction(addAction)
@@ -224,7 +227,8 @@ object NotificationHelper {
     fun postNightlyReviewNotification(
         context: Context,
         uncategorizedCount: Int,
-        unparsedCount: Int
+        unparsedCount: Int,
+        userName: String = ""
     ) {
         if (!hasPostNotificationPermission(context)) return
         ensureChannels(context)
@@ -238,6 +242,12 @@ object NotificationHelper {
             uncategorizedCount == 0 && unparsedCount == 1 -> "1 SMS couldn't be parsed"
             uncategorizedCount == 0 -> "$unparsedCount SMS need review"
             else -> "$total expenses need a category"
+        }
+        val cleanName = userName.trim()
+        val body = if (cleanName.isNotEmpty()) {
+            "$cleanName, tap to sort in a few seconds"
+        } else {
+            "Tap to sort in a few seconds"
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -254,7 +264,7 @@ object NotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_REVIEW)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText("Tap to sort in a few seconds")
+            .setContentText(body)
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

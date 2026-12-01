@@ -25,11 +25,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -62,8 +65,10 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun OnboardingScreen(
+    initialName: String = "",
     smsImportProgress: SmsImportProgress?,
     onRunSmsImport: () -> Unit,
+    onSaveName: (String) -> Unit = {},
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,6 +77,7 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
     val trackerColors = LocalTrackerColors.current
+    var nameInput by remember(initialName) { mutableStateOf(initialName) }
 
     var smsGranted by remember {
         mutableStateOf(
@@ -148,7 +154,10 @@ fun OnboardingScreen(
                     )
                 }
             }
-            TextButton(onClick = onFinish) {
+            TextButton(onClick = {
+                onSaveName(nameInput)
+                onFinish()
+            }) {
                 Text("Skip")
             }
         }
@@ -159,14 +168,20 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> OnboardingPageOne(
+                    nameInput = nameInput,
+                    onNameChange = { nameInput = it },
                     postNotifGranted = postNotifGranted,
                     onRequestPostNotif = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
-                    onUseManualOnly = onFinish,
+                    onUseManualOnly = {
+                        onSaveName(nameInput)
+                        onFinish()
+                    },
                     onSetupAutoCapture = {
+                        onSaveName(nameInput)
                         scope.launch { pagerState.animateScrollToPage(1) }
                     }
                 )
@@ -212,6 +227,7 @@ fun OnboardingScreen(
             }
             Button(
                 onClick = {
+                    onSaveName(nameInput)
                     if (pagerState.currentPage < 2) {
                         scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                     } else {
@@ -231,6 +247,8 @@ fun OnboardingScreen(
 
 @Composable
 private fun OnboardingPageOne(
+    nameInput: String,
+    onNameChange: (String) -> Unit,
     postNotifGranted: Boolean,
     onRequestPostNotif: () -> Unit,
     onUseManualOnly: () -> Unit,
@@ -270,7 +288,18 @@ private fun OnboardingPageOne(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = nameInput,
+            onValueChange = onNameChange,
+            label = { Text("Your name (optional)") },
+            placeholder = { Text("Used for greetings & summaries") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            shape = CardShape,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (!postNotifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Surface(

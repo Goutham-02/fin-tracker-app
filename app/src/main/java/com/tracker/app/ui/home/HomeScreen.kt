@@ -131,6 +131,7 @@ fun HomeScreen(
         ) {
             item(key = "header") {
                 HomeTopBar(
+                    userName = uiState.userName,
                     selectedMonth = uiState.selectedMonth,
                     onSelectMonth = onSelectMonth,
                     onOpenSettings = onNavigateToSettings
@@ -348,6 +349,7 @@ private fun AddSheetModal(
 
 @Composable
 private fun HomeTopBar(
+    userName: String,
     selectedMonth: YearMonth,
     onSelectMonth: (YearMonth) -> Unit,
     onOpenSettings: () -> Unit
@@ -367,7 +369,7 @@ private fun HomeTopBar(
     ) {
         Column {
             Text(
-                text = DateTimeUtils.greeting(),
+                text = DateTimeUtils.greeting(userName),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -54,7 +54,7 @@ class NotificationReplyReceiver : BroadcastReceiver() {
                     parsed.text.ifBlank { "Expense" }
                 ).ifBlank { "Expense" }
 
-                container.capturePipeline.ingest(
+                val result = container.capturePipeline.ingest(
                     amountPaise = parsed.amountPaise,
                     type = TransactionType.EXPENSE,
                     merchant = merchant,
@@ -66,12 +66,17 @@ class NotificationReplyReceiver : BroadcastReceiver() {
 
                 val todaySpent = container.transactionRepository.getTodaySpentOnce()
                 val settings = container.preferencesRepository.getSettingsOnce()
+                val categories = container.transactionRepository.getCategoriesOnce()
+                val catLabel = result.savedEntity.categoryId?.let { id ->
+                    categories.firstOrNull { it.id == id }?.name
+                }
                 val amtStr = IndianCurrencyFormatter.format(
                     parsed.amountPaise,
                     showDecimals = parsed.amountPaise % 100L != 0L,
                     isMasked = settings.privacyMode
                 )
-                val confirmation = "Added $amtStr · $merchant"
+                val suffix = if (catLabel != null) " ($catLabel)" else " (Needs review)"
+                val confirmation = "Added $amtStr · $merchant$suffix"
                 container.lastQuickReplyConfirmation.value = confirmation
                 val updated = NotificationHelper.buildPersistentNotification(
                     context = appContext,

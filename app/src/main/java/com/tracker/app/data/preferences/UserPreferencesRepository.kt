@@ -23,6 +23,7 @@ enum class ThemeMode {
 }
 
 data class UserSettings(
+    val userName: String = "",
     val themeMode: ThemeMode = ThemeMode.DARK,
     val dynamicColor: Boolean = false,
     val privacyMode: Boolean = false,
@@ -43,6 +44,7 @@ class UserPreferencesRepository(
 ) {
 
     private object Keys {
+        val USER_NAME = stringPreferencesKey("user_name")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val PRIVACY_MODE = booleanPreferencesKey("privacy_mode")
@@ -60,6 +62,7 @@ class UserPreferencesRepository(
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         UserSettings(
+            userName = prefs[Keys.USER_NAME].orEmpty(),
             themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                 ThemeMode.entries.firstOrNull { it.name == name }
             } ?: ThemeMode.DARK,
@@ -78,6 +81,10 @@ class UserPreferencesRepository(
     }
 
     suspend fun getSettingsOnce(): UserSettings = settings.first()
+
+    suspend fun setUserName(name: String) {
+        context.dataStore.edit { it[Keys.USER_NAME] = name.trim() }
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }

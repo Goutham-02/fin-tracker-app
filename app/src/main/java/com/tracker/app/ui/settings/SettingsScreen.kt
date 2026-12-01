@@ -57,11 +57,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.preferences.ThemeMode
+import com.tracker.app.domain.util.DateTimeUtils
 import com.tracker.app.domain.util.IndianCurrencyFormatter
 import com.tracker.app.ui.components.CategoryAvatar
 import com.tracker.app.ui.components.CategoryIcons
@@ -73,6 +75,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
+    onSetUserName: (String) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
     onSetPrivacyMode: (Boolean) -> Unit,
@@ -125,6 +128,7 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(onRestoreBackupJson) }
 
+    var showNameDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
     var showSendersDialog by remember { mutableStateOf(false) }
@@ -152,6 +156,16 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "sec_profile") {
+                SettingsGroupCard(title = "Profile") {
+                    SettingsActionRow(
+                        title = "Your name",
+                        subtitle = uiState.settings.userName.ifBlank { "Tap to set your name for greetings" },
+                        onClick = { showNameDialog = true }
+                    )
+                }
+            }
+
             item(key = "sec_budgets_cats") {
                 SettingsGroupCard(title = "Budgets & Categories") {
                     SettingsActionRow(
@@ -332,7 +346,10 @@ fun SettingsScreen(
                     SettingsActionRow(
                         title = "Backup to JSON",
                         subtitle = "Save categories, rules, budgets & transactions locally",
-                        onClick = { jsonExportLauncher.launch("tracker-backup.json") }
+                        onClick = {
+                            val ts = DateTimeUtils.formatBackupTimestamp()
+                            jsonExportLauncher.launch("tracker-backup-$ts.json")
+                        }
                     )
                     SettingsActionRow(
                         title = "Restore from JSON",
@@ -342,6 +359,17 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showNameDialog) {
+        UserNameDialog(
+            currentName = uiState.settings.userName,
+            onSave = {
+                onSetUserName(it)
+                showNameDialog = false
+            },
+            onDismiss = { showNameDialog = false }
+        )
     }
 
     if (showBudgetDialog) {
@@ -379,6 +407,38 @@ fun SettingsScreen(
             onDismiss = { showAccountTagsDialog = false }
         )
     }
+}
+
+@Composable
+private fun UserNameDialog(
+    currentName: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var nameText by remember(currentName) { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your name") },
+        text = {
+            OutlinedTextField(
+                value = nameText,
+                onValueChange = { nameText = it },
+                label = { Text("Name") },
+                placeholder = { Text("Used for greetings & summaries") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onSave(nameText.trim()) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import java.time.YearMonth
 
 data class HomeUiState(
+    val userName: String = "",
     val selectedMonth: YearMonth = DateTimeUtils.currentYearMonth(),
     val monthSpentPaise: Long = 0L,
     val todaySpentPaise: Long = 0L,
@@ -83,6 +84,7 @@ class HomeViewModel(
         @Suppress("UNCHECKED_CAST")
         val rules = arr[6] as List<RuleEntity>
         GlobalAggregate(
+            userName = settings.userName,
             todaySpentPaise = todaySpent,
             categories = categories,
             rules = rules,
@@ -96,6 +98,7 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = combine(monthFlow, globalFlow) { m, g ->
         HomeUiState(
+            userName = g.userName,
             selectedMonth = m.month,
             monthSpentPaise = m.monthSpentPaise,
             todaySpentPaise = g.todaySpentPaise,
@@ -190,6 +193,7 @@ class HomeViewModel(
     )
 
     private data class GlobalAggregate(
+        val userName: String,
         val todaySpentPaise: Long,
         val categories: List<CategoryEntity>,
         val rules: List<RuleEntity>,

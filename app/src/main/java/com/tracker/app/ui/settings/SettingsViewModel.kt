@@ -73,6 +73,11 @@ class SettingsViewModel(
         initialValue = SettingsUiState()
     )
 
+    fun setUserName(name: String) = viewModelScope.launch {
+        preferences.setUserName(name)
+        statusMessage.value = if (name.trim().isEmpty()) "Name cleared" else "Name updated"
+    }
+
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { preferences.setDynamicColor(enabled) }
     fun setPrivacyMode(enabled: Boolean) = viewModelScope.launch { preferences.setPrivacyMode(enabled) }

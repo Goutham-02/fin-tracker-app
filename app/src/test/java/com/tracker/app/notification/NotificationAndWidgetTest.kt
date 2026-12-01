@@ -31,7 +31,7 @@ class NotificationAndWidgetTest {
 
         val channel = manager.getNotificationChannel(NotificationHelper.CHANNEL_PERSISTENT)
         assertThat(channel).isNotNull()
-        assertThat(channel.importance).isEqualTo(NotificationManager.IMPORTANCE_MIN)
+        assertThat(channel.importance).isEqualTo(NotificationManager.IMPORTANCE_LOW)
         assertThat(channel.sound).isNull()
         assertThat(channel.canShowBadge()).isFalse()
 

@@ -48,10 +48,12 @@ class WeeklySummaryWorker(
         }
 
         if (bestMessage != null) {
+            val cleanName = settings.userName.trim()
+            val title = if (cleanName.isNotEmpty()) "$cleanName's weekly insight" else "Weekly spending insight"
             NotificationHelper.postAlertNotification(
                 context = applicationContext,
                 notifId = NotificationHelper.NOTIF_ID_WEEKLY,
-                title = "Weekly spending insight",
+                title = title,
                 body = bestMessage
             )
         }

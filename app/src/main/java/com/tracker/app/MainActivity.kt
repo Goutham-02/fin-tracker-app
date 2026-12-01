@@ -359,6 +359,7 @@ private fun TrackerAppShell(
                 val uiState by settingsViewModel.uiState.collectAsState()
                 SettingsScreen(
                     uiState = uiState,
+                    onSetUserName = settingsViewModel::setUserName,
                     onSetThemeMode = settingsViewModel::setThemeMode,
                     onSetDynamicColor = settingsViewModel::setDynamicColor,
                     onSetPrivacyMode = settingsViewModel::setPrivacyMode,
@@ -406,8 +407,14 @@ private fun TrackerAppShell(
             composable("onboarding") {
                 val uiState by settingsViewModel.uiState.collectAsState()
                 OnboardingScreen(
+                    initialName = uiState.settings.userName,
                     smsImportProgress = uiState.smsImportProgress,
                     onRunSmsImport = settingsViewModel::runSmsImport,
+                    onSaveName = { name ->
+                        scope.launch {
+                            container.preferencesRepository.setUserName(name)
+                        }
+                    },
                     onFinish = {
                         scope.launch {
                             container.preferencesRepository.setOnboardingCompleted(true)

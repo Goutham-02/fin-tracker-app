@@ -25,6 +25,8 @@ android {
         versionCode = 2
         versionName = "1.0.1"
 
+        base.archivesName.set("Tracker-v$versionName")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

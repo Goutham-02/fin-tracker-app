@@ -24,15 +24,15 @@ class NightlyReviewWorker(
         val unparsed = container.database.pendingParseDao().getCountOnce()
         val total = uncategorized + unparsed
 
+        val settings = container.preferencesRepository.getSettingsOnce()
         if (total > 0) {
             NotificationHelper.postNightlyReviewNotification(
                 context = applicationContext,
                 uncategorizedCount = uncategorized,
-                unparsedCount = unparsed
+                unparsedCount = unparsed,
+                userName = settings.userName
             )
         }
-
-        val settings = container.preferencesRepository.getSettingsOnce()
         NightlyReviewScheduler.scheduleNext(
             context = applicationContext,
             hour = settings.nightlyReviewHour,
