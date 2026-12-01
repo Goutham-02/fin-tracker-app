@@ -207,7 +207,8 @@ private fun TrackerAppShell(
             repository = container.transactionRepository,
             preferences = container.preferencesRepository,
             smsImporter = container.smsHistoricalImporter,
-            backupManager = container.backupExportManager
+            backupManager = container.backupExportManager,
+            updateManager = container.appUpdateManager
         )
     )
 
@@ -380,7 +381,10 @@ private fun TrackerAppShell(
                     onExportBackupJson = { uri -> settingsViewModel.exportBackupJson(context, uri) },
                     onRestoreBackupJson = { uri -> settingsViewModel.restoreBackupJson(context, uri) },
                     onOpenOnboarding = { navController.navigate("onboarding") },
-                    onClearStatus = settingsViewModel::clearStatusMessage
+                    onClearStatus = settingsViewModel::clearStatusMessage,
+                    onCheckForUpdates = settingsViewModel::checkForUpdates,
+                    onDownloadAndInstallUpdate = settingsViewModel::downloadAndInstallUpdate,
+                    onDismissUpdateDialog = settingsViewModel::dismissUpdateDialog
                 )
             }
 

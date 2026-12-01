@@ -80,6 +80,10 @@ class AppContainer(context: Context) {
         BackupExportManager(database)
     }
 
+    val appUpdateManager: com.tracker.app.data.update.AppUpdateManager by lazy {
+        com.tracker.app.data.update.AppUpdateManager(appContext)
+    }
+
     val lastQuickReplyConfirmation = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

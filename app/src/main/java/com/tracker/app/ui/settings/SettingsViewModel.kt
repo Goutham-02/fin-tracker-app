@@ -12,6 +12,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tracker.app.data.backup.BackupExportManager
+import com.tracker.app.data.update.AppUpdateManager
+import com.tracker.app.data.update.UpdateCheckResult
+import com.tracker.app.data.update.UpdateInstallResult
 import com.tracker.app.data.local.entity.AccountTagEntity
 import com.tracker.app.data.local.entity.BudgetEntity
 import com.tracker.app.data.local.entity.CategoryEntity
@@ -30,25 +33,44 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class AvailableUpdateUi(
+    val version: String,
+    val releaseNotes: String,
+    val apkUrl: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val isDownloading: Boolean = false,
+    val progressPercent: Int? = null
+)
+
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val categories: List<CategoryEntity> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val accountTags: List<AccountTagEntity> = emptyList(),
     val smsImportProgress: SmsImportProgress? = null,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val isCheckingForUpdate: Boolean = false,
+    val availableUpdate: AvailableUpdateUi? = null
 )
 
 class SettingsViewModel(
     private val repository: TransactionRepository,
     private val preferences: UserPreferencesRepository,
     private val smsImporter: SmsHistoricalImporter,
-    private val backupManager: BackupExportManager
+    private val backupManager: BackupExportManager,
+    private val updateManager: AppUpdateManager? = null
 ) : ViewModel() {
 
     private val importProgress = MutableStateFlow<SmsImportProgress?>(null)
     private val statusMessage = MutableStateFlow<String?>(null)
+    private val isCheckingForUpdate = MutableStateFlow(false)
+    private val availableUpdate = MutableStateFlow<AvailableUpdateUi?>(null)
     private val currentMonth = DateTimeUtils.currentYearMonth()
+
+    private val updateUiFlow = combine(isCheckingForUpdate, availableUpdate) { checking, update ->
+        checking to update
+    }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferences.settings,
@@ -56,8 +78,11 @@ class SettingsViewModel(
         repository.observeBudgetsForMonth(currentMonth),
         repository.observeAccountTags(),
         importProgress,
-        statusMessage
+        statusMessage,
+        updateUiFlow
     ) { arr ->
+        @Suppress("UNCHECKED_CAST")
+        val updatePair = arr[6] as Pair<Boolean, AvailableUpdateUi?>
         @Suppress("UNCHECKED_CAST")
         SettingsUiState(
             settings = arr[0] as UserSettings,
@@ -65,7 +90,9 @@ class SettingsViewModel(
             budgets = arr[2] as List<BudgetEntity>,
             accountTags = arr[3] as List<AccountTagEntity>,
             smsImportProgress = arr[4] as SmsImportProgress?,
-            statusMessage = arr[5] as String?
+            statusMessage = arr[5] as String?,
+            isCheckingForUpdate = updatePair.first,
+            availableUpdate = updatePair.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -187,6 +214,69 @@ class SettingsViewModel(
         statusMessage.value = null
     }
 
+    fun checkForUpdates() {
+        val mgr = updateManager ?: return
+        if (isCheckingForUpdate.value) return
+        viewModelScope.launch {
+            isCheckingForUpdate.value = true
+            when (val res = mgr.checkForUpdates()) {
+                is UpdateCheckResult.UpToDate -> {
+                    statusMessage.value = "You're on the latest version (v${res.currentVersion})"
+                }
+                is UpdateCheckResult.UpdateAvailable -> {
+                    availableUpdate.value = AvailableUpdateUi(
+                        version = res.version,
+                        releaseNotes = res.releaseNotes,
+                        apkUrl = res.apkUrl,
+                        fileName = res.fileName,
+                        sizeBytes = res.sizeBytes
+                    )
+                }
+                is UpdateCheckResult.Error -> {
+                    statusMessage.value = res.message
+                }
+            }
+            isCheckingForUpdate.value = false
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val mgr = updateManager ?: return
+        val current = availableUpdate.value ?: return
+        if (current.isDownloading) return
+        viewModelScope.launch {
+            availableUpdate.value = current.copy(isDownloading = true, progressPercent = 0)
+            val result = mgr.downloadAndInstall(
+                apkUrl = current.apkUrl,
+                fileName = current.fileName,
+                onProgress = { pct ->
+                    availableUpdate.value = availableUpdate.value?.copy(
+                        isDownloading = true,
+                        progressPercent = pct
+                    )
+                }
+            )
+            when (result) {
+                is UpdateInstallResult.InstallerLaunched -> {
+                    availableUpdate.value = null
+                }
+                is UpdateInstallResult.PermissionRequired -> {
+                    availableUpdate.value = current.copy(isDownloading = false, progressPercent = null)
+                    statusMessage.value = "Allow \"Install unknown apps\" for Tracker, then tap Download & Install again"
+                }
+                is UpdateInstallResult.Error -> {
+                    availableUpdate.value = current.copy(isDownloading = false, progressPercent = null)
+                    statusMessage.value = result.message
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (availableUpdate.value?.isDownloading == true) return
+        availableUpdate.value = null
+    }
+
     companion object {
         fun isNotificationListenerEnabled(context: Context): Boolean {
             val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -230,11 +320,12 @@ class SettingsViewModel(
         private val repository: TransactionRepository,
         private val preferences: UserPreferencesRepository,
         private val smsImporter: SmsHistoricalImporter,
-        private val backupManager: BackupExportManager
+        private val backupManager: BackupExportManager,
+        private val updateManager: AppUpdateManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, preferences, smsImporter, backupManager) as T
+            return SettingsViewModel(repository, preferences, smsImporter, backupManager, updateManager) as T
         }
     }
 }

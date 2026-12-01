@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.tracker.app.BuildConfig
 import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.preferences.ThemeMode
 import com.tracker.app.domain.util.DateTimeUtils
@@ -97,6 +98,9 @@ fun SettingsScreen(
     onRestoreBackupJson: (android.net.Uri) -> Unit,
     onOpenOnboarding: () -> Unit,
     onClearStatus: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadAndInstallUpdate: () -> Unit = {},
+    onDismissUpdateDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -358,6 +362,20 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            item(key = "sec_updates") {
+                SettingsGroupCard(title = "App & Updates") {
+                    SettingsActionRow(
+                        title = if (uiState.isCheckingForUpdate) "Checking for updates…" else "Check for updates",
+                        subtitle = "Current version v${BuildConfig.VERSION_NAME} · GitHub Releases",
+                        onClick = {
+                            if (!uiState.isCheckingForUpdate) {
+                                onCheckForUpdates()
+                            }
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -369,6 +387,14 @@ fun SettingsScreen(
                 showNameDialog = false
             },
             onDismiss = { showNameDialog = false }
+        )
+    }
+
+    uiState.availableUpdate?.let { update ->
+        UpdateAvailableDialog(
+            update = update,
+            onDownloadAndInstall = onDownloadAndInstallUpdate,
+            onDismiss = onDismissUpdateDialog
         )
     }
 
@@ -407,6 +433,71 @@ fun SettingsScreen(
             onDismiss = { showAccountTagsDialog = false }
         )
     }
+}
+
+@Composable
+private fun UpdateAvailableDialog(
+    update: AvailableUpdateUi,
+    onDownloadAndInstall: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!update.isDownloading) onDismiss() },
+        title = { Text("Update available: v${update.version}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (update.releaseNotes.isNotBlank()) {
+                    Text(
+                        text = update.releaseNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        text = "A newer release (${update.fileName}) is ready to download and install.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (update.isDownloading) {
+                    val pct = update.progressPercent
+                    if (pct != null) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { pct / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Downloading… $pct%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Downloading…",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDownloadAndInstall,
+                enabled = !update.isDownloading
+            ) {
+                Text(if (update.isDownloading) "Downloading…" else "Download & Install")
+            }
+        },
+        dismissButton = {
+            if (!update.isDownloading) {
+                TextButton(onClick = onDismiss) { Text("Later") }
+            }
+        }
+    )
 }
 
 @Composable
