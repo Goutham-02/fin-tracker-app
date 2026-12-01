@@ -33,7 +33,8 @@ data class ActivityFilter(
 )
 
 class TransactionRepository(
-    private val database: TrackerDatabase
+    private val database: TrackerDatabase,
+    private val onDataChanged: () -> Unit = {}
 ) {
     private val transactionDao = database.transactionDao()
     private val categoryDao = database.categoryDao()
@@ -124,6 +125,7 @@ class TransactionRepository(
         if (limitPaise <= 0L) {
             if (categoryId == null) budgetDao.clearOverallBudget(month)
             else budgetDao.clearCategoryBudget(month, categoryId)
+            onDataChanged()
             return
         }
         val existing = if (categoryId == null) {
@@ -139,6 +141,7 @@ class TransactionRepository(
                 limitPaise = limitPaise
             )
         )
+        onDataChanged()
     }
 
     fun observeUncategorizedCount(): Flow<Int> = transactionDao.observeUncategorizedCount()
@@ -153,21 +156,25 @@ class TransactionRepository(
     suspend fun insertPendingParse(sender: String, body: String, receivedAt: Long): Long {
         return pendingParseDao.insert(
             PendingParseEntity(sender = sender, body = body, receivedAt = receivedAt)
-        )
+        ).also { onDataChanged() }
     }
 
-    suspend fun deletePendingParse(id: Long) = pendingParseDao.deleteById(id)
+    suspend fun deletePendingParse(id: Long) {
+        pendingParseDao.deleteById(id)
+        onDataChanged()
+    }
 
     suspend fun insertDirect(transaction: TransactionEntity): Long {
         return database.withTransaction {
             transactionDao.insert(transaction)
-        }
+        }.also { onDataChanged() }
     }
 
     suspend fun updateTransaction(transaction: TransactionEntity) {
         database.withTransaction {
             transactionDao.update(transaction)
         }
+        onDataChanged()
     }
 
     suspend fun assignCategory(txId: Long, categoryId: Long?, merchantOrNote: String? = null) {
@@ -177,10 +184,12 @@ class TransactionRepository(
                 upsertRuleInternal(merchantOrNote, categoryId)
             }
         }
+        onDataChanged()
     }
 
     suspend fun markNotExpense(txId: Long, newType: TransactionType = TransactionType.TRANSFER) {
         transactionDao.markNotExpense(txId, newType)
+        onDataChanged()
     }
 
     suspend fun deleteTransaction(id: Long): TransactionEntity? {
@@ -190,7 +199,7 @@ class TransactionRepository(
                 transactionDao.deleteById(id)
             }
             existing
-        }
+        }.also { if (it != null) onDataChanged() }
     }
 
     suspend fun upsertRule(keyword: String, categoryId: Long) {

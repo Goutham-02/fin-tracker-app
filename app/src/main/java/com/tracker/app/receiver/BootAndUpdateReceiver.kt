@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.tracker.app.TrackerApplication
 import com.tracker.app.service.PersistentNotificationService
+import com.tracker.app.widget.WidgetUpdater
 import com.tracker.app.worker.NightlyReviewScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ class BootAndUpdateReceiver : BroadcastReceiver() {
                     hour = settings.nightlyReviewHour,
                     minute = settings.nightlyReviewMinute
                 )
+                WidgetUpdater.refreshAll(appContext)
             } finally {
                 pendingResult.finish()
             }

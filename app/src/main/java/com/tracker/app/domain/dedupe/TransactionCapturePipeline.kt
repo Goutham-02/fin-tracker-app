@@ -10,6 +10,7 @@ import com.tracker.app.domain.categorizer.AutoCategorizer
 import com.tracker.app.domain.categorizer.MerchantCleaner
 import com.tracker.app.domain.insights.BudgetAlertEvaluator
 import com.tracker.app.notification.NotificationHelper
+import com.tracker.app.widget.WidgetUpdater
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -93,6 +94,7 @@ class TransactionCapturePipeline(
         }
 
         budgetAlertEvaluator?.evaluateAfterSave(saveResult.savedEntity)
+        WidgetUpdater.refreshAll(context)
 
         saveResult
     }

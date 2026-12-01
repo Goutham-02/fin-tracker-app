@@ -170,6 +170,7 @@ class SettingsViewModel(
             }.onSuccess { summary ->
                 if (summary != null) {
                     statusMessage.value = "Restored ${summary.transactionsCount} transactions"
+                    com.tracker.app.widget.WidgetUpdater.refreshAllAsync(context)
                 }
             }.onFailure { err ->
                 statusMessage.value = "Restore failed: ${err.message}"

@@ -23,11 +23,17 @@ class AppContainer(context: Context) {
     }
 
     val preferencesRepository: UserPreferencesRepository by lazy {
-        UserPreferencesRepository(appContext)
+        UserPreferencesRepository(
+            context = appContext,
+            onWidgetRelevantChange = { com.tracker.app.widget.WidgetUpdater.refreshAllAsync(appContext) }
+        )
     }
 
     val transactionRepository: TransactionRepository by lazy {
-        TransactionRepository(database)
+        TransactionRepository(
+            database = database,
+            onDataChanged = { com.tracker.app.widget.WidgetUpdater.refreshAllAsync(appContext) }
+        )
     }
 
     val autoCategorizer: AutoCategorizer by lazy {

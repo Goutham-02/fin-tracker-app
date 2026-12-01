@@ -9,5 +9,6 @@ class TrackerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.tracker.app.widget.WidgetUpdater.refreshAllAsync(this)
     }
 }

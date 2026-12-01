@@ -37,7 +37,10 @@ data class UserSettings(
     val weeklySummaryEnabled: Boolean = true
 )
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(
+    private val context: Context,
+    private val onWidgetRelevantChange: () -> Unit = {}
+) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -86,6 +89,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setPrivacyMode(enabled: Boolean) {
         context.dataStore.edit { it[Keys.PRIVACY_MODE] = enabled }
+        onWidgetRelevantChange()
     }
 
     suspend fun togglePrivacyMode() {
@@ -93,6 +97,7 @@ class UserPreferencesRepository(private val context: Context) {
             val current = prefs[Keys.PRIVACY_MODE] ?: false
             prefs[Keys.PRIVACY_MODE] = !current
         }
+        onWidgetRelevantChange()
     }
 
     suspend fun setBiometricLockEnabled(enabled: Boolean) {

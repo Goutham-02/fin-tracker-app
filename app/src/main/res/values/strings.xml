@@ -3,6 +3,11 @@
     <string name="quick_add_title">Quick Add</string>
     <string name="tile_label">Add Expense</string>
     <string name="widget_description">Quickly add an expense</string>
+    <string name="widget_quick_add_label">Quick Add (+)</string>
+    <string name="widget_today_label">Today\'s Spend</string>
+    <string name="widget_today_description">Shows today\'s &amp; monthly spend with a + Add button</string>
+    <string name="widget_monthly_label">Monthly Budget</string>
+    <string name="widget_monthly_description">Monthly spend, budget progress, pending review &amp; + Add</string>
     <string name="notif_channel_persistent">Quick Add</string>
     <string name="notif_channel_persistent_desc">Persistent quick-add notification with inline reply</string>
     <string name="notif_channel_capture">Auto-Captured Expenses</string>

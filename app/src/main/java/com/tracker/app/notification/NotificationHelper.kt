@@ -22,7 +22,9 @@ import com.tracker.app.receiver.TransactionActionReceiver
 import com.tracker.app.ui.add.QuickAddActivity
 
 object NotificationHelper {
-    const val CHANNEL_PERSISTENT = "tracker_persistent_quick_add_v2"
+    const val CHANNEL_PERSISTENT = "tracker_persistent_quick_add_v3"
+    private const val LEGACY_CHANNEL_PERSISTENT_V1 = "tracker_persistent_quick_add"
+    private const val LEGACY_CHANNEL_PERSISTENT_V2 = "tracker_persistent_quick_add_v2"
     const val CHANNEL_CAPTURE = "tracker_auto_capture"
     const val CHANNEL_REVIEW = "tracker_nightly_review"
     const val CHANNEL_ALERTS = "tracker_budget_alerts"
@@ -35,11 +37,13 @@ object NotificationHelper {
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_PERSISTENT_V1)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_PERSISTENT_V2)
         val channels = listOf(
             NotificationChannel(
                 CHANNEL_PERSISTENT,
                 context.getString(R.string.notif_channel_persistent),
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_MIN
             ).apply {
                 description = context.getString(R.string.notif_channel_persistent_desc)
                 setSound(null, null)
@@ -136,24 +140,21 @@ object NotificationHelper {
             quickAddPendingIntent
         ).build()
 
-        val contentText = lastQuickReplyConfirmation ?: "Tap \"Quick add\" to type here (e.g. coffee 120)"
+        val contentText = lastQuickReplyConfirmation ?: "Tap to add · expand to type"
 
         val builder = NotificationCompat.Builder(context, CHANNEL_PERSISTENT)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Today $todayText spent")
             .setContentText(contentText)
             .setContentIntent(quickAddPendingIntent)
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .addAction(replyAction)
             .addAction(addAction)
-
-        if (!lastQuickReplyConfirmation.isNullOrBlank()) {
-            builder.setRemoteInputHistory(arrayOf(lastQuickReplyConfirmation))
-        }
 
         return builder.build()
     }
