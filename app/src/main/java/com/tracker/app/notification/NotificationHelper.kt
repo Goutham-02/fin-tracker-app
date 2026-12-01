@@ -128,7 +128,7 @@ object NotificationHelper {
 
         val replyAction = NotificationCompat.Action.Builder(
             R.drawable.ic_notification,
-            "Quick add",
+            "Type to add",
             replyPendingIntent
         )
             .addRemoteInput(remoteInput)
@@ -137,13 +137,7 @@ object NotificationHelper {
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .build()
 
-        val addAction = NotificationCompat.Action.Builder(
-            R.drawable.ic_notification,
-            "Keypad",
-            quickAddPendingIntent
-        ).build()
-
-        val contentText = lastQuickReplyConfirmation ?: "Tap to add · expand to type"
+        val contentText = lastQuickReplyConfirmation ?: "Tap for keypad · or expand to type"
 
         val builder = NotificationCompat.Builder(context, CHANNEL_PERSISTENT)
             .setSmallIcon(R.drawable.ic_notification)
@@ -155,9 +149,8 @@ object NotificationHelper {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .addAction(replyAction)
-            .addAction(addAction)
 
         return builder.build()
     }
