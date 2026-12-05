@@ -101,7 +101,7 @@ class InsightsViewModel(
             for (tx in monthExpenses) {
                 val day = DateTimeUtils.localDateOf(tx.timestamp).dayOfMonth
                 if (day in 1..daysInMonth) {
-                    dailyMap[day] += tx.amountPaise
+                    dailyMap[day] += tx.mySharePaise ?: tx.amountPaise
                 }
             }
             val dailyPoints = (1..daysInMonth).map { day ->
@@ -114,6 +114,7 @@ class InsightsViewModel(
 
             val allRecentForRecurring = repository.getAllTransactionsOnceForAnalysis()
                 .filter { it.timestamp in lookbackStart until lookbackEnd }
+                .map { it.copy(amountPaise = it.mySharePaise ?: it.amountPaise) }
             val recurring = RecurringDetector.detect(allRecentForRecurring)
 
             InsightsUiState(

@@ -30,9 +30,19 @@ sealed interface ReviewCardItem {
     }
 }
 
+data class ReviewDuplicatePair(
+    val first: TransactionEntity,
+    val second: TransactionEntity
+) {
+    val stableKey = "${minOf(first.id, second.id)}_${maxOf(first.id, second.id)}"
+}
+
 data class ReviewUiState(
     val items: List<ReviewCardItem> = emptyList(),
+    val duplicatePairs: List<ReviewDuplicatePair> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
+    val selectedTransactionIds: Set<Long> = emptySet(),
+    val canUndoBulkAction: Boolean = false,
     val privacyMode: Boolean = false,
     val totalInitialCount: Int = 0,
     val isLoading: Boolean = true
@@ -45,20 +55,69 @@ class ReviewViewModel(
 ) : ViewModel() {
 
     private val skippedKeys = MutableStateFlow<Set<String>>(emptySet())
+    private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val lastBulkUndo = MutableStateFlow<List<TransactionEntity>?>(null)
 
     val uiState: StateFlow<ReviewUiState> = combine(
         repository.observeUncategorizedForReview(),
         repository.observePendingParses(),
+        repository.observeAllTransactionsForReview(),
+        repository.observeDuplicateDecisions(),
         repository.observeCategories(),
         preferences.settings,
-        skippedKeys
-    ) { uncatTxs, pendingParses, categories, settings, skipped ->
+        skippedKeys,
+        selectedIds,
+        lastBulkUndo
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val uncatTxs = values[0] as List<TransactionEntity>
+        @Suppress("UNCHECKED_CAST")
+        val pendingParses = values[1] as List<PendingParseEntity>
+        @Suppress("UNCHECKED_CAST")
+        val allTransactions = values[2] as List<TransactionEntity>
+        @Suppress("UNCHECKED_CAST")
+        val decisions = values[3] as List<com.tracker.app.data.local.entity.DuplicateDecisionEntity>
+        @Suppress("UNCHECKED_CAST")
+        val categories = values[4] as List<CategoryEntity>
+        val settings = values[5] as com.tracker.app.data.preferences.UserSettings
+        @Suppress("UNCHECKED_CAST")
+        val skipped = values[6] as Set<String>
+        @Suppress("UNCHECKED_CAST")
+        val selected = values[7] as Set<Long>
+        @Suppress("UNCHECKED_CAST")
+        val undo = values[8] as List<TransactionEntity>?
         val allItems = uncatTxs.map { ReviewCardItem.UncategorizedTx(it) } +
             pendingParses.map { ReviewCardItem.UnparsedSms(it) }
         val active = allItems.filter { it.stableKey !in skipped }
+        val decidedPairs = decisions.map { "${it.firstTransactionId}_${it.secondTransactionId}" }.toSet()
+        val candidates = allTransactions
+            .filter {
+                it.type in setOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.REFUND) &&
+                    !it.isIgnoredFromReview
+            }
+            .sortedBy { it.timestamp }
+        val duplicatePairs = buildList {
+            for (i in candidates.indices) {
+                for (j in i + 1 until candidates.size) {
+                    val first = candidates[i]
+                    val second = candidates[j]
+                    if (second.timestamp - first.timestamp > 10 * 60 * 1000L) break
+                    if (first.type != second.type ||
+                        first.amountPaise != second.amountPaise ||
+                        first.source == second.source ||
+                        (!first.refNo.isNullOrBlank() && !second.refNo.isNullOrBlank() && first.refNo != second.refNo)
+                    ) continue
+                    val key = "${minOf(first.id, second.id)}_${maxOf(first.id, second.id)}"
+                    if (key !in decidedPairs) add(ReviewDuplicatePair(first, second))
+                }
+            }
+        }
         ReviewUiState(
             items = active,
+            duplicatePairs = duplicatePairs,
             categories = categories,
+            selectedTransactionIds = selected,
+            canUndoBulkAction = undo != null,
             privacyMode = settings.privacyMode,
             totalInitialCount = allItems.size,
             isLoading = false
@@ -87,6 +146,56 @@ class ReviewViewModel(
 
     fun skipItem(key: String) {
         skippedKeys.value = skippedKeys.value + key
+    }
+
+    fun setTransactionSelected(transactionId: Long, selected: Boolean) {
+        selectedIds.value = if (selected) selectedIds.value + transactionId else selectedIds.value - transactionId
+    }
+
+    fun bulkAssignCategory(categoryId: Long) {
+        val txs = uiState.value.items
+            .filterIsInstance<ReviewCardItem.UncategorizedTx>()
+            .map { it.tx }
+            .filter { it.id in selectedIds.value }
+        if (txs.isEmpty()) return
+        lastBulkUndo.value = txs
+        viewModelScope.launch {
+            txs.forEach { tx ->
+                repository.assignCategory(tx.id, categoryId, tx.merchant.ifBlank { tx.note })
+            }
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun bulkIgnoreSelected() {
+        val txs = uiState.value.items
+            .filterIsInstance<ReviewCardItem.UncategorizedTx>()
+            .map { it.tx }
+            .filter { it.id in selectedIds.value }
+        if (txs.isEmpty()) return
+        lastBulkUndo.value = txs
+        viewModelScope.launch {
+            txs.forEach { repository.updateTransaction(it.copy(isIgnoredFromReview = true)) }
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun undoBulkAction() {
+        val previous = lastBulkUndo.value ?: return
+        lastBulkUndo.value = null
+        viewModelScope.launch {
+            previous.forEach { repository.updateTransaction(it) }
+        }
+    }
+
+    fun decideDuplicate(pair: ReviewDuplicatePair, merge: Boolean) {
+        viewModelScope.launch {
+            repository.recordDuplicateDecision(
+                pair.first.id,
+                pair.second.id,
+                if (merge) "MERGE" else "KEEP_BOTH"
+            )
+        }
     }
 
     fun savePendingParse(

@@ -54,9 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.tracker.app.data.local.dao.TransactionWithCategory
+import com.tracker.app.data.local.dao.OutstandingReimbursement
 import com.tracker.app.data.local.entity.TransactionEntity
 import com.tracker.app.data.local.entity.TransactionSource
 import com.tracker.app.data.local.entity.TransactionType
+import com.tracker.app.data.repository.ExpenseSplitDetails
+import com.tracker.app.data.repository.ReimbursementInput
+import com.tracker.app.data.repository.TransactionSplitInput
 import com.tracker.app.domain.util.DateTimeUtils
 import com.tracker.app.ui.components.CategoryIcons
 import com.tracker.app.ui.components.EmptyState
@@ -80,6 +84,10 @@ fun ActivityScreen(
     onUpdateTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (Long, onDeleted: (TransactionEntity) -> Unit) -> Unit,
     onRestoreTransaction: (TransactionEntity) -> Unit,
+    onLoadExpenseSplit: (Long) -> Unit,
+    onSaveExpenseSplit: (Long, List<TransactionSplitInput>, List<ReimbursementInput>) -> Unit,
+    onLinkReimbursementPayment: (Long, Long) -> Unit,
+    onClearStatusMessage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -90,6 +98,15 @@ fun ActivityScreen(
     var editingItem by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var dateMenuExpanded by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(editingItem?.transaction?.id) {
+        editingItem?.transaction?.id?.let(onLoadExpenseSplit)
+    }
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onClearStatusMessage()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -322,6 +339,8 @@ fun ActivityScreen(
             categories = uiState.categories,
             accountLabel = acctLabel,
             privacyMode = uiState.privacyMode,
+            splitDetails = uiState.expenseSplitDetails[detail.transaction.id],
+            outstandingReimbursements = uiState.outstandingReimbursements,
             onSave = { updated ->
                 onUpdateTransaction(updated)
                 editingItem = null
@@ -341,6 +360,9 @@ fun ActivityScreen(
                     }
                 }
             },
+            onSaveExpenseSplit = onSaveExpenseSplit,
+            onLinkReimbursementPayment = onLinkReimbursementPayment,
+            allowSplitAndReimbursements = true,
             onDismiss = { editingItem = null }
         )
     }

@@ -15,6 +15,10 @@ import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.local.entity.PendingParseEntity
 import com.tracker.app.data.local.entity.RuleEntity
 import com.tracker.app.data.local.entity.TransactionEntity
+import com.tracker.app.data.local.entity.TransactionSplitEntity
+import com.tracker.app.data.local.entity.ReimbursementEntity
+import com.tracker.app.data.local.entity.ReimbursementPaymentEntity
+import com.tracker.app.data.local.entity.DuplicateDecisionEntity
 import com.tracker.app.data.local.entity.TransactionSource
 import com.tracker.app.data.local.entity.TransactionType
 import com.tracker.app.domain.util.DateTimeUtils
@@ -30,6 +34,23 @@ data class ActivityFilter(
     val endMs: Long? = null,
     val minAmountPaise: Long? = null,
     val maxAmountPaise: Long? = null
+)
+
+data class TransactionSplitInput(
+    val categoryId: Long?,
+    val amountPaise: Long,
+    val mySharePaise: Long
+)
+
+data class ReimbursementInput(
+    val person: String,
+    val amountOwedPaise: Long,
+    val id: Long? = null
+)
+
+data class ExpenseSplitDetails(
+    val splits: List<TransactionSplitInput>,
+    val reimbursements: List<ReimbursementInput>
 )
 
 class TransactionRepository(
@@ -151,6 +172,154 @@ class TransactionRepository(
     fun observeUncategorizedForReview(): Flow<List<TransactionEntity>> =
         transactionDao.observeUncategorizedForReview()
 
+    fun observeAllTransactionsForReview(): Flow<List<TransactionEntity>> =
+        transactionDao.observePotentialDuplicates()
+
+    fun observeDuplicateDecisions(): Flow<List<DuplicateDecisionEntity>> =
+        transactionDao.observeDuplicateDecisions()
+
+    suspend fun getExpenseSplitDetails(transactionId: Long): ExpenseSplitDetails {
+        val splits = transactionDao.getSplits(transactionId).map {
+            TransactionSplitInput(it.categoryId, it.amountPaise, it.mySharePaise)
+        }
+        val reimbursements = transactionDao.getReimbursements(transactionId).map {
+            ReimbursementInput(it.person, it.amountOwedPaise, it.id)
+        }
+        return ExpenseSplitDetails(splits, reimbursements)
+    }
+
+    fun observeOutstandingReimbursements() = transactionDao.observeOutstandingReimbursements()
+
+    suspend fun recordDuplicateDecision(firstId: Long, secondId: Long, decision: String) {
+        require(firstId != secondId)
+        require(decision == "KEEP_BOTH" || decision == "MERGE") { "Unsupported duplicate decision" }
+        val first = minOf(firstId, secondId)
+        val second = maxOf(firstId, secondId)
+        database.withTransaction {
+            if (decision == "MERGE") {
+                val a = transactionDao.getById(first) ?: return@withTransaction
+                val b = transactionDao.getById(second) ?: return@withTransaction
+                val keep = when {
+                    a.categoryId != null && b.categoryId == null -> a
+                    b.categoryId != null && a.categoryId == null -> b
+                    a.confidence >= b.confidence -> a
+                    else -> b
+                }
+                val drop = if (keep.id == a.id) b else a
+                transactionDao.update(
+                    keep.copy(
+                        note = keep.note.ifBlank { drop.note },
+                        merchant = keep.merchant.ifBlank { drop.merchant },
+                        categoryId = keep.categoryId ?: drop.categoryId,
+                        refNo = keep.refNo ?: drop.refNo,
+                        rawSmsBody = keep.rawSmsBody ?: drop.rawSmsBody,
+                        accountLast4 = keep.accountLast4 ?: drop.accountLast4
+                    )
+                )
+                transactionDao.deleteById(drop.id)
+            } else {
+                transactionDao.saveDuplicateDecision(
+                    DuplicateDecisionEntity(
+                        firstTransactionId = first,
+                        secondTransactionId = second,
+                        decision = decision,
+                        decidedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+        onDataChanged()
+    }
+
+    suspend fun saveExpenseSplit(
+        transactionId: Long,
+        splits: List<TransactionSplitInput>,
+        reimbursements: List<ReimbursementInput>
+    ) {
+        val transaction = transactionDao.getById(transactionId)
+            ?: throw IllegalArgumentException("Transaction not found")
+        require(transaction.type == TransactionType.EXPENSE) { "Only expenses can be split" }
+        require(splits.isNotEmpty()) { "Add at least one category portion" }
+        require(splits.all { it.amountPaise > 0L && it.mySharePaise in 0L..it.amountPaise }) {
+            "Split portions must be positive and your share must be within each portion"
+        }
+        require(splits.sumOf { it.amountPaise } == transaction.amountPaise) {
+            "Category portions must add up to the payment"
+        }
+        val myShare = splits.sumOf { it.mySharePaise }
+        require(reimbursements.all { it.person.isNotBlank() && it.amountOwedPaise > 0L }) {
+            "Each reimbursement needs a person and a positive amount"
+        }
+        require(reimbursements.sumOf { it.amountOwedPaise } == transaction.amountPaise - myShare) {
+            "Amounts owed must equal the portion paid by others"
+        }
+
+        database.withTransaction {
+            val existingReimbursements = transactionDao.getReimbursements(transactionId)
+            val existingIds = existingReimbursements.map { it.id }.toSet()
+            require(reimbursements.all { it.id == null || it.id in existingIds }) {
+                "A reimbursement does not belong to this transaction"
+            }
+            for (old in existingReimbursements) {
+                val paid = transactionDao.getRepaidAmount(old.id)
+                val retained = reimbursements.firstOrNull { it.id == old.id }
+                require(paid == 0L || retained?.let {
+                    it.person == old.person && it.amountOwedPaise == old.amountOwedPaise
+                } == true) {
+                    "A reimbursement with repayments cannot be removed or changed"
+                }
+                if (retained == null) transactionDao.deleteReimbursementById(old.id)
+            }
+            transactionDao.deleteSplits(transactionId)
+            transactionDao.update(transaction.copy(mySharePaise = myShare))
+            splits.forEach { split ->
+                transactionDao.insertSplit(
+                    TransactionSplitEntity(
+                        transactionId = transactionId,
+                        categoryId = split.categoryId,
+                        amountPaise = split.amountPaise,
+                        mySharePaise = split.mySharePaise
+                    )
+                )
+            }
+            reimbursements.forEach { reimbursement ->
+                val entity = ReimbursementEntity(
+                    id = reimbursement.id ?: 0L,
+                    transactionId = transactionId,
+                    person = reimbursement.person.trim(),
+                    amountOwedPaise = reimbursement.amountOwedPaise
+                )
+                if (reimbursement.id == null) {
+                    transactionDao.insertReimbursement(entity)
+                } else {
+                    transactionDao.updateReimbursement(entity)
+                }
+            }
+        }
+        onDataChanged()
+    }
+
+    suspend fun linkReimbursementPayment(reimbursementId: Long, paymentTransactionId: Long) {
+        database.withTransaction {
+            val payment = transactionDao.getById(paymentTransactionId)
+                ?: throw IllegalArgumentException("Payment transaction not found")
+            require(payment.type == TransactionType.INCOME) { "A reimbursement payment must be incoming" }
+            require(transactionDao.getReimbursementForPayment(paymentTransactionId) == null) {
+                "This incoming transaction is already linked"
+            }
+            val reimbursement = transactionDao.getReimbursementById(reimbursementId)
+                ?: throw IllegalArgumentException("Reimbursement not found")
+            val paid = transactionDao.getRepaidAmount(reimbursementId)
+            require(payment.amountPaise > 0L && paid + payment.amountPaise <= reimbursement.amountOwedPaise) {
+                "Repayment exceeds the outstanding amount"
+            }
+            transactionDao.insertReimbursementPayment(
+                ReimbursementPaymentEntity(reimbursementId, paymentTransactionId)
+            )
+        }
+        onDataChanged()
+    }
+
     fun observePendingParses(): Flow<List<PendingParseEntity>> = pendingParseDao.observeAll()
 
     suspend fun insertPendingParse(sender: String, body: String, receivedAt: Long): Long {
@@ -172,6 +341,28 @@ class TransactionRepository(
 
     suspend fun updateTransaction(transaction: TransactionEntity) {
         database.withTransaction {
+            val existing = transactionDao.getById(transaction.id)
+                ?: throw IllegalArgumentException("Transaction not found")
+            val hasSplitData = transactionDao.getSplits(transaction.id).isNotEmpty() ||
+                transactionDao.getReimbursements(transaction.id).isNotEmpty()
+            require(!hasSplitData || (
+                transaction.amountPaise == existing.amountPaise &&
+                    transaction.type == existing.type
+                )
+            ) { "Save changes to the split before changing this transaction's amount or type" }
+
+            val reimbursementId = transactionDao.getReimbursementForPayment(transaction.id)
+            if (reimbursementId != null) {
+                require(transaction.type == TransactionType.INCOME) {
+                    "A linked repayment must remain an income transaction"
+                }
+                val paidWithoutThis = transactionDao.getRepaidAmount(reimbursementId) - existing.amountPaise
+                val owed = transactionDao.getReimbursementById(reimbursementId)?.amountOwedPaise
+                    ?: throw IllegalStateException("Linked reimbursement was not found")
+                require(paidWithoutThis + transaction.amountPaise <= owed) {
+                    "Updated amount exceeds the reimbursement balance"
+                }
+            }
             transactionDao.update(transaction)
         }
         onDataChanged()

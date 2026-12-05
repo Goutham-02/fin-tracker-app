@@ -35,7 +35,17 @@ data class UserSettings(
     val customBankSenders: Set<String> = emptySet(),
     val cashWalletEnabled: Boolean = true,
     val cashWalletBalancePaise: Long = 0L,
-    val weeklySummaryEnabled: Boolean = true
+    val weeklySummaryEnabled: Boolean = true,
+    val automaticBackupEnabled: Boolean = false,
+    val backupFolderUri: String? = null,
+    val backupPasswordCiphertext: String? = null,
+    val lastBackupAt: Long? = null,
+    val backupError: String? = null,
+    val monthlySummaryEnabled: Boolean = true,
+    val summaryIncomeEnabled: Boolean = true,
+    val summaryCategoryChangesEnabled: Boolean = true,
+    val summaryUpcomingBillsEnabled: Boolean = true,
+    val summaryReviewCountsEnabled: Boolean = true
 )
 
 class UserPreferencesRepository(
@@ -58,6 +68,16 @@ class UserPreferencesRepository(
         val CASH_WALLET_ENABLED = booleanPreferencesKey("cash_wallet_enabled")
         val CASH_WALLET_BALANCE = longPreferencesKey("cash_wallet_balance_paise")
         val WEEKLY_SUMMARY_ENABLED = booleanPreferencesKey("weekly_summary_enabled")
+        val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
+        val BACKUP_FOLDER_URI = stringPreferencesKey("backup_folder_uri")
+        val BACKUP_PASSWORD = stringPreferencesKey("backup_password_ciphertext")
+        val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val BACKUP_ERROR = stringPreferencesKey("backup_error")
+        val MONTHLY_SUMMARY_ENABLED = booleanPreferencesKey("monthly_summary_enabled")
+        val SUMMARY_INCOME_ENABLED = booleanPreferencesKey("summary_income_enabled")
+        val SUMMARY_CATEGORY_CHANGES_ENABLED = booleanPreferencesKey("summary_category_changes_enabled")
+        val SUMMARY_UPCOMING_BILLS_ENABLED = booleanPreferencesKey("summary_upcoming_bills_enabled")
+        val SUMMARY_REVIEW_COUNTS_ENABLED = booleanPreferencesKey("summary_review_counts_enabled")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -76,11 +96,45 @@ class UserPreferencesRepository(
             customBankSenders = prefs[Keys.CUSTOM_BANK_SENDERS] ?: emptySet(),
             cashWalletEnabled = prefs[Keys.CASH_WALLET_ENABLED] ?: true,
             cashWalletBalancePaise = prefs[Keys.CASH_WALLET_BALANCE] ?: 0L,
-            weeklySummaryEnabled = prefs[Keys.WEEKLY_SUMMARY_ENABLED] ?: true
+            weeklySummaryEnabled = prefs[Keys.WEEKLY_SUMMARY_ENABLED] ?: true,
+            automaticBackupEnabled = prefs[Keys.AUTO_BACKUP_ENABLED] ?: false,
+            backupFolderUri = prefs[Keys.BACKUP_FOLDER_URI],
+            backupPasswordCiphertext = prefs[Keys.BACKUP_PASSWORD],
+            lastBackupAt = prefs[Keys.LAST_BACKUP_AT],
+            backupError = prefs[Keys.BACKUP_ERROR],
+            monthlySummaryEnabled = prefs[Keys.MONTHLY_SUMMARY_ENABLED] ?: true,
+            summaryIncomeEnabled = prefs[Keys.SUMMARY_INCOME_ENABLED] ?: true,
+            summaryCategoryChangesEnabled = prefs[Keys.SUMMARY_CATEGORY_CHANGES_ENABLED] ?: true,
+            summaryUpcomingBillsEnabled = prefs[Keys.SUMMARY_UPCOMING_BILLS_ENABLED] ?: true,
+            summaryReviewCountsEnabled = prefs[Keys.SUMMARY_REVIEW_COUNTS_ENABLED] ?: true
         )
     }
 
     suspend fun getSettingsOnce(): UserSettings = settings.first()
+
+    suspend fun restoreSettings(settings: UserSettings) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.USER_NAME] = settings.userName
+            prefs[Keys.THEME_MODE] = settings.themeMode.name
+            prefs[Keys.DYNAMIC_COLOR] = settings.dynamicColor
+            prefs[Keys.PRIVACY_MODE] = settings.privacyMode
+            prefs[Keys.BIOMETRIC_LOCK] = settings.biometricLockEnabled
+            prefs[Keys.PERSISTENT_NOTIFICATION] = settings.persistentNotificationEnabled
+            prefs[Keys.REVIEW_HOUR] = settings.nightlyReviewHour
+            prefs[Keys.REVIEW_MINUTE] = settings.nightlyReviewMinute
+            prefs[Keys.ONBOARDING_COMPLETED] = settings.onboardingCompleted
+            prefs[Keys.CUSTOM_BANK_SENDERS] = settings.customBankSenders
+            prefs[Keys.CASH_WALLET_ENABLED] = settings.cashWalletEnabled
+            prefs[Keys.CASH_WALLET_BALANCE] = settings.cashWalletBalancePaise
+            prefs[Keys.WEEKLY_SUMMARY_ENABLED] = settings.weeklySummaryEnabled
+            prefs[Keys.MONTHLY_SUMMARY_ENABLED] = settings.monthlySummaryEnabled
+            prefs[Keys.SUMMARY_INCOME_ENABLED] = settings.summaryIncomeEnabled
+            prefs[Keys.SUMMARY_CATEGORY_CHANGES_ENABLED] = settings.summaryCategoryChangesEnabled
+            prefs[Keys.SUMMARY_UPCOMING_BILLS_ENABLED] = settings.summaryUpcomingBillsEnabled
+            prefs[Keys.SUMMARY_REVIEW_COUNTS_ENABLED] = settings.summaryReviewCountsEnabled
+        }
+        onWidgetRelevantChange()
+    }
 
     suspend fun setUserName(name: String) {
         context.dataStore.edit { it[Keys.USER_NAME] = name.trim() }
@@ -180,5 +234,54 @@ class UserPreferencesRepository(
 
     suspend fun setWeeklySummaryEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.WEEKLY_SUMMARY_ENABLED] = enabled }
+    }
+
+    suspend fun setMonthlySummaryEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MONTHLY_SUMMARY_ENABLED] = enabled }
+    }
+
+    suspend fun setSummaryIncomeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SUMMARY_INCOME_ENABLED] = enabled }
+    }
+
+    suspend fun setSummaryCategoryChangesEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SUMMARY_CATEGORY_CHANGES_ENABLED] = enabled }
+    }
+
+    suspend fun setSummaryUpcomingBillsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SUMMARY_UPCOMING_BILLS_ENABLED] = enabled }
+    }
+
+    suspend fun setSummaryReviewCountsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SUMMARY_REVIEW_COUNTS_ENABLED] = enabled }
+    }
+
+    suspend fun setAutomaticBackupEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_BACKUP_ENABLED] = enabled }
+    }
+
+    suspend fun setBackupFolder(uri: String) {
+        context.dataStore.edit {
+            it[Keys.BACKUP_FOLDER_URI] = uri
+            it.remove(Keys.BACKUP_ERROR)
+        }
+    }
+
+    suspend fun setBackupPasswordCiphertext(encryptedPassword: String) {
+        context.dataStore.edit {
+            it[Keys.BACKUP_PASSWORD] = encryptedPassword
+            it.remove(Keys.BACKUP_ERROR)
+        }
+    }
+
+    suspend fun reportBackupSuccess(timestamp: Long) {
+        context.dataStore.edit {
+            it[Keys.LAST_BACKUP_AT] = timestamp
+            it.remove(Keys.BACKUP_ERROR)
+        }
+    }
+
+    suspend fun reportBackupFailure(message: String) {
+        context.dataStore.edit { it[Keys.BACKUP_ERROR] = message.take(240) }
     }
 }

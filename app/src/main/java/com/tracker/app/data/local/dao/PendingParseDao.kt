@@ -21,6 +21,9 @@ interface PendingParseDao {
     @Query("SELECT COUNT(*) FROM pending_parses")
     suspend fun getCountOnce(): Int
 
+    @Query("SELECT * FROM pending_parses ORDER BY receivedAt DESC")
+    suspend fun getAllOnce(): List<PendingParseEntity>
+
     @Query("DELETE FROM pending_parses WHERE id = :id")
     suspend fun deleteById(id: Long)
 

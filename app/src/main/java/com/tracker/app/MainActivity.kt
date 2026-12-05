@@ -124,6 +124,24 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(settings.weeklySummaryEnabled) {
                 if (settings.weeklySummaryEnabled) {
                     com.tracker.app.worker.WeeklySummaryScheduler.schedule(this@MainActivity)
+                } else {
+                    com.tracker.app.worker.WeeklySummaryScheduler.cancel(this@MainActivity)
+                }
+            }
+
+            LaunchedEffect(settings.automaticBackupEnabled) {
+                if (settings.automaticBackupEnabled) {
+                    com.tracker.app.worker.AutomaticBackupWorker.schedule(this@MainActivity)
+                } else {
+                    com.tracker.app.worker.AutomaticBackupWorker.cancel(this@MainActivity)
+                }
+            }
+
+            LaunchedEffect(settings.monthlySummaryEnabled) {
+                if (settings.monthlySummaryEnabled) {
+                    com.tracker.app.worker.MonthlySummaryScheduler.schedule(this@MainActivity)
+                } else {
+                    com.tracker.app.worker.MonthlySummaryScheduler.cancel(this@MainActivity)
                 }
             }
 
@@ -313,7 +331,11 @@ private fun TrackerAppShell(
                     onSelectDateRange = vm::setDateRangePreset,
                     onUpdateTransaction = vm::updateTransaction,
                     onDeleteTransaction = vm::deleteTransaction,
-                    onRestoreTransaction = vm::restoreTransaction
+                    onRestoreTransaction = vm::restoreTransaction,
+                    onLoadExpenseSplit = vm::loadExpenseSplitDetails,
+                    onSaveExpenseSplit = vm::saveExpenseSplit,
+                    onLinkReimbursementPayment = vm::linkReimbursementPayment,
+                    onClearStatusMessage = vm::clearStatusMessage
                 )
             }
 
@@ -337,7 +359,11 @@ private fun TrackerAppShell(
                     onSelectDateRange = vm::setDateRangePreset,
                     onUpdateTransaction = vm::updateTransaction,
                     onDeleteTransaction = vm::deleteTransaction,
-                    onRestoreTransaction = vm::restoreTransaction
+                    onRestoreTransaction = vm::restoreTransaction,
+                    onLoadExpenseSplit = vm::loadExpenseSplitDetails,
+                    onSaveExpenseSplit = vm::saveExpenseSplit,
+                    onLinkReimbursementPayment = vm::linkReimbursementPayment,
+                    onClearStatusMessage = vm::clearStatusMessage
                 )
             }
 
@@ -368,7 +394,16 @@ private fun TrackerAppShell(
                     onSetPersistentNotification = settingsViewModel::setPersistentNotification,
                     onSetReviewTime = settingsViewModel::setReviewTime,
                     onSetWeeklySummary = settingsViewModel::setWeeklySummary,
+                    onSetMonthlySummary = settingsViewModel::setMonthlySummary,
+                    onSetSummaryIncome = settingsViewModel::setSummaryIncome,
+                    onSetSummaryCategoryChanges = settingsViewModel::setSummaryCategoryChanges,
+                    onSetSummaryUpcomingBills = settingsViewModel::setSummaryUpcomingBills,
+                    onSetSummaryReviewCounts = settingsViewModel::setSummaryReviewCounts,
                     onSetCashWalletEnabled = settingsViewModel::setCashWalletEnabled,
+                    onSetAutomaticBackupEnabled = settingsViewModel::setAutomaticBackupEnabled,
+                    onSetBackupFolder = settingsViewModel::setBackupFolder,
+                    onSetBackupPassword = settingsViewModel::setBackupPassword,
+                    onBackupSetupError = settingsViewModel::reportBackupSetupError,
                     onSaveBudget = settingsViewModel::saveBudget,
                     onSaveCategory = settingsViewModel::saveCategory,
                     onDeleteCategory = settingsViewModel::deleteCategory,
@@ -380,6 +415,13 @@ private fun TrackerAppShell(
                     onExportCsv = { uri -> settingsViewModel.exportCsv(context, uri) },
                     onExportBackupJson = { uri -> settingsViewModel.exportBackupJson(context, uri) },
                     onRestoreBackupJson = { uri -> settingsViewModel.restoreBackupJson(context, uri) },
+                    onPreviewEncryptedBackup = { uri, password ->
+                        settingsViewModel.previewEncryptedBackup(context, uri, password)
+                    },
+                    onConfirmEncryptedBackupRestore = {
+                        settingsViewModel.confirmEncryptedBackupRestore(context)
+                    },
+                    onDismissEncryptedBackupPreview = settingsViewModel::dismissEncryptedBackupPreview,
                     onOpenOnboarding = { navController.navigate("onboarding") },
                     onClearStatus = settingsViewModel::clearStatusMessage,
                     onCheckForUpdates = settingsViewModel::checkForUpdates,
@@ -402,6 +444,11 @@ private fun TrackerAppShell(
                     onAssignCategory = vm::assignCategory,
                     onMarkNotExpense = vm::markNotAnExpense,
                     onSkip = vm::skipItem,
+                    onSelectTransaction = vm::setTransactionSelected,
+                    onBulkAssignCategory = vm::bulkAssignCategory,
+                    onBulkIgnoreSelected = vm::bulkIgnoreSelected,
+                    onUndoBulkAction = vm::undoBulkAction,
+                    onDecideDuplicate = vm::decideDuplicate,
                     onSavePendingParse = vm::savePendingParse,
                     onIgnorePendingParse = vm::ignorePendingParse,
                     onBack = { navController.popBackStack() }

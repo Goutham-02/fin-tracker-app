@@ -45,9 +45,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tracker.app.data.local.dao.TransactionWithCategory
+import com.tracker.app.data.local.dao.OutstandingReimbursement
 import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.local.entity.TransactionEntity
 import com.tracker.app.data.local.entity.TransactionType
+import com.tracker.app.data.repository.ExpenseSplitDetails
+import com.tracker.app.data.repository.ReimbursementInput
+import com.tracker.app.data.repository.TransactionSplitInput
 import com.tracker.app.domain.util.DateTimeUtils
 import com.tracker.app.domain.util.IndianCurrencyFormatter
 import com.tracker.app.ui.theme.LocalTrackerColors
@@ -60,10 +64,15 @@ import com.tracker.app.ui.theme.TabularAmountStyle
 fun TransactionDetailSheet(
     item: TransactionWithCategory,
     categories: List<CategoryEntity>,
+    splitDetails: ExpenseSplitDetails? = null,
+    outstandingReimbursements: List<OutstandingReimbursement> = emptyList(),
     accountLabel: String? = null,
     privacyMode: Boolean,
     onSave: (TransactionEntity) -> Unit,
     onDelete: (Long) -> Unit,
+    onSaveExpenseSplit: (Long, List<TransactionSplitInput>, List<ReimbursementInput>) -> Unit = { _, _, _ -> },
+    onLinkReimbursementPayment: (Long, Long) -> Unit = { _, _ -> },
+    allowSplitAndReimbursements: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val tx = item.transaction
@@ -229,10 +238,46 @@ fun TransactionDetailSheet(
                 )
             }
 
+            if (allowSplitAndReimbursements && tx.type == TransactionType.EXPENSE) {
+                ExpenseSplitEditor(
+                    transaction = tx,
+                    categories = categories,
+                    splitDetails = splitDetails,
+                    privacyMode = privacyMode,
+                    onSave = onSaveExpenseSplit
+                )
+            }
+
+            if (allowSplitAndReimbursements && selectedType == TransactionType.INCOME) {
+                val eligible = outstandingReimbursements.filter {
+                    tx.amountPaise <= it.outstandingPaise
+                }
+                if (eligible.isNotEmpty()) {
+                    Text("Link this income as a reimbursement")
+                    eligible.forEach { reimbursement ->
+                        OutlinedButton(
+                            onClick = {
+                                onLinkReimbursementPayment(reimbursement.id, tx.id)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "${reimbursement.person} · outstanding " +
+                                    IndianCurrencyFormatter.format(
+                                        reimbursement.outstandingPaise,
+                                        isMasked = privacyMode
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+
             if (!tx.rawSmsBody.isNullOrBlank()) {
                 TextButton(onClick = { showRawSms = !showRawSms }) {
                     Text(if (showRawSms) "Hide original SMS" else "View original SMS")
                 }
+
                 AnimatedVisibility(visible = showRawSms) {
                     Box(
                         modifier = Modifier

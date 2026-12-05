@@ -2,6 +2,7 @@ package com.tracker.app.ui.settings
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.tracker.app.BuildConfig
@@ -84,7 +86,19 @@ fun SettingsScreen(
     onSetPersistentNotification: (Boolean) -> Unit,
     onSetReviewTime: (Int, Int) -> Unit,
     onSetWeeklySummary: (Boolean) -> Unit,
+    onSetMonthlySummary: (Boolean) -> Unit,
+    onSetSummaryIncome: (Boolean) -> Unit,
+    onSetSummaryCategoryChanges: (Boolean) -> Unit,
+    onSetSummaryUpcomingBills: (Boolean) -> Unit,
+    onSetSummaryReviewCounts: (Boolean) -> Unit,
     onSetCashWalletEnabled: (Boolean) -> Unit,
+    onSetAutomaticBackupEnabled: (Boolean) -> Unit,
+    onSetBackupFolder: (String) -> Unit,
+    onSetBackupPassword: (String) -> Unit,
+    onBackupSetupError: (String) -> Unit,
+    onPreviewEncryptedBackup: (android.net.Uri, String) -> Unit,
+    onConfirmEncryptedBackupRestore: () -> Unit,
+    onDismissEncryptedBackupPreview: () -> Unit,
     onSaveBudget: (Long?, Long) -> Unit,
     onSaveCategory: (CategoryEntity) -> Unit,
     onDeleteCategory: (Long) -> Unit,
@@ -132,7 +146,33 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(onRestoreBackupJson) }
 
+    var encryptedBackupUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showEncryptedBackupPasswordDialog by remember { mutableStateOf(false) }
+    val encryptedRestoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        encryptedBackupUri = uri
+        if (uri != null) showEncryptedBackupPasswordDialog = true
+    }
+
+    val backupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                onSetBackupFolder(uri.toString())
+            } catch (error: SecurityException) {
+                onBackupSetupError("Folder access could not be saved: ${error.message}")
+            }
+        }
+    }
+
     var showNameDialog by remember { mutableStateOf(false) }
+    var showBackupPasswordDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
     var showSendersDialog by remember { mutableStateOf(false) }
@@ -226,9 +266,39 @@ fun SettingsScreen(
                     )
                     SettingsSwitchRow(
                         title = "Weekly summary notification",
-                        subtitle = "One concise insight every Sunday",
+                        subtitle = "Weekly income, spending and insights",
                         checked = uiState.settings.weeklySummaryEnabled,
                         onCheckedChange = onSetWeeklySummary
+                    )
+                    SettingsSwitchRow(
+                        title = "Monthly summary notification",
+                        subtitle = "Monthly totals and comparison",
+                        checked = uiState.settings.monthlySummaryEnabled,
+                        onCheckedChange = onSetMonthlySummary
+                    )
+                    SettingsSwitchRow(
+                        title = "Include income",
+                        subtitle = "Show income and period comparison",
+                        checked = uiState.settings.summaryIncomeEnabled,
+                        onCheckedChange = onSetSummaryIncome
+                    )
+                    SettingsSwitchRow(
+                        title = "Include category changes",
+                        subtitle = "Mention the category with the largest change",
+                        checked = uiState.settings.summaryCategoryChangesEnabled,
+                        onCheckedChange = onSetSummaryCategoryChanges
+                    )
+                    SettingsSwitchRow(
+                        title = "Include upcoming bills",
+                        subtitle = "Show detected recurring payments due soon",
+                        checked = uiState.settings.summaryUpcomingBillsEnabled,
+                        onCheckedChange = onSetSummaryUpcomingBills
+                    )
+                    SettingsSwitchRow(
+                        title = "Include review count",
+                        subtitle = "Show how many items need attention",
+                        checked = uiState.settings.summaryReviewCountsEnabled,
+                        onCheckedChange = onSetSummaryReviewCounts
                     )
                     SettingsSwitchRow(
                         title = "Cash wallet tracking",
@@ -360,6 +430,51 @@ fun SettingsScreen(
                         subtitle = "Replace local data from a Tracker backup file",
                         onClick = { jsonRestoreLauncher.launch(arrayOf("application/json", "*/*")) }
                     )
+                    SettingsActionRow(
+                        title = "Restore encrypted backup",
+                        subtitle = "Preview the backup contents before replacing local data",
+                        onClick = {
+                            encryptedRestoreLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                        }
+                    )
+                    SettingsSwitchRow(
+                        title = "Daily encrypted backups",
+                        subtitle = "Keep the latest seven encrypted backups",
+                        checked = uiState.settings.automaticBackupEnabled,
+                        onCheckedChange = onSetAutomaticBackupEnabled
+                    )
+                    SettingsActionRow(
+                        title = "Choose backup folder",
+                        subtitle = if (uiState.settings.backupFolderUri == null) {
+                            "Select a folder on this device"
+                        } else {
+                            "Folder selected"
+                        },
+                        onClick = { backupFolderLauncher.launch(null) }
+                    )
+                    SettingsActionRow(
+                        title = if (uiState.settings.backupPasswordCiphertext == null) {
+                            "Set backup password"
+                        } else {
+                            "Change backup password"
+                        },
+                        subtitle = "Protected with Android Keystore on this device",
+                        onClick = { showBackupPasswordDialog = true }
+                    )
+                    Text(
+                        text = uiState.settings.lastBackupAt?.let {
+                            "Last successful backup: ${DateTimeUtils.formatFullDateTime(it)}"
+                        } ?: "No successful automatic backup yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    uiState.settings.backupError?.let { error ->
+                        Text(
+                            text = "Backup issue: $error",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
 
@@ -387,6 +502,47 @@ fun SettingsScreen(
                 showNameDialog = false
             },
             onDismiss = { showNameDialog = false }
+        )
+    }
+
+    if (showBackupPasswordDialog) {
+        BackupPasswordDialog(
+            onSave = {
+                onSetBackupPassword(it)
+                showBackupPasswordDialog = false
+            },
+            onDismiss = { showBackupPasswordDialog = false }
+        )
+    }
+
+    if (showEncryptedBackupPasswordDialog) {
+        EncryptedRestorePasswordDialog(
+            onPreview = { password ->
+                val uri = encryptedBackupUri
+                if (uri != null) onPreviewEncryptedBackup(uri, password)
+                showEncryptedBackupPasswordDialog = false
+            },
+            onDismiss = { showEncryptedBackupPasswordDialog = false }
+        )
+    }
+
+    uiState.encryptedRestorePreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = onDismissEncryptedBackupPreview,
+            title = { Text("Restore backup?") },
+            text = {
+                Text(
+                    "${preview.transactionsCount} transactions, ${preview.categoriesCount} categories, " +
+                        "${preview.pendingReviewsCount} pending reviews and ${preview.splitCount} split portions. " +
+                        "This replaces your current transaction data."
+                )
+            },
+            confirmButton = {
+                Button(onClick = onConfirmEncryptedBackupRestore) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissEncryptedBackupPreview) { Text("Cancel") }
+            }
         )
     }
 
@@ -528,6 +684,103 @@ private fun UserNameDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun BackupPasswordDialog(
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Encrypted backup password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Use at least 8 characters. You will need this password to restore backups.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmation,
+                    onValueChange = { confirmation = it },
+                    label = { Text("Confirm password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (confirmation.isNotEmpty() && password != confirmation) {
+                    Text(
+                        "Passwords do not match",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(password) },
+                enabled = password.length >= 8 && password == confirmation
+            ) {
+                Text("Save password")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun EncryptedRestorePasswordDialog(
+    onPreview: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Unlock backup") },
+        text = {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Backup password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val entered = password
+                    password = ""
+                    onPreview(entered)
+                },
+                enabled = password.length >= 8
+            ) {
+                Text("Preview")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    password = ""
+                    onDismiss()
+                }
+            ) { Text("Cancel") }
         }
     )
 }

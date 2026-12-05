@@ -33,6 +33,7 @@ object NotificationHelper {
     const val NOTIF_ID_PERSISTENT = 1001
     const val NOTIF_ID_REVIEW = 1002
     const val NOTIF_ID_WEEKLY = 1003
+    const val NOTIF_ID_MONTHLY = 1004
 
     const val KEY_QUICK_ADD_REPLY = "key_quick_add_reply"
 
@@ -258,6 +259,7 @@ object NotificationHelper {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

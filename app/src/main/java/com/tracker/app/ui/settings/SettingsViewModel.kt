@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tracker.app.data.backup.BackupExportManager
+import com.tracker.app.data.backup.BackupPasswordStore
+import com.tracker.app.data.backup.RestoreSummary
 import com.tracker.app.data.update.AppUpdateManager
 import com.tracker.app.data.update.UpdateCheckResult
 import com.tracker.app.data.update.UpdateInstallResult
@@ -51,7 +53,8 @@ data class SettingsUiState(
     val smsImportProgress: SmsImportProgress? = null,
     val statusMessage: String? = null,
     val isCheckingForUpdate: Boolean = false,
-    val availableUpdate: AvailableUpdateUi? = null
+    val availableUpdate: AvailableUpdateUi? = null,
+    val encryptedRestorePreview: RestoreSummary? = null
 )
 
 class SettingsViewModel(
@@ -66,6 +69,8 @@ class SettingsViewModel(
     private val statusMessage = MutableStateFlow<String?>(null)
     private val isCheckingForUpdate = MutableStateFlow(false)
     private val availableUpdate = MutableStateFlow<AvailableUpdateUi?>(null)
+    private val encryptedRestorePreview = MutableStateFlow<RestoreSummary?>(null)
+    private var pendingEncryptedRestore: Pair<Uri, CharArray>? = null
     private val currentMonth = DateTimeUtils.currentYearMonth()
 
     private val updateUiFlow = combine(isCheckingForUpdate, availableUpdate) { checking, update ->
@@ -79,7 +84,8 @@ class SettingsViewModel(
         repository.observeAccountTags(),
         importProgress,
         statusMessage,
-        updateUiFlow
+        updateUiFlow,
+        encryptedRestorePreview
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val updatePair = arr[6] as Pair<Boolean, AvailableUpdateUi?>
@@ -92,7 +98,8 @@ class SettingsViewModel(
             smsImportProgress = arr[4] as SmsImportProgress?,
             statusMessage = arr[5] as String?,
             isCheckingForUpdate = updatePair.first,
-            availableUpdate = updatePair.second
+            availableUpdate = updatePair.second,
+            encryptedRestorePreview = arr[7] as RestoreSummary?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -119,6 +126,65 @@ class SettingsViewModel(
 
     fun setWeeklySummary(enabled: Boolean) = viewModelScope.launch {
         preferences.setWeeklySummaryEnabled(enabled)
+    }
+
+    fun setMonthlySummary(enabled: Boolean) = viewModelScope.launch {
+        preferences.setMonthlySummaryEnabled(enabled)
+    }
+
+    fun setSummaryIncome(enabled: Boolean) = viewModelScope.launch {
+        preferences.setSummaryIncomeEnabled(enabled)
+    }
+
+    fun setSummaryCategoryChanges(enabled: Boolean) = viewModelScope.launch {
+        preferences.setSummaryCategoryChangesEnabled(enabled)
+    }
+
+    fun setSummaryUpcomingBills(enabled: Boolean) = viewModelScope.launch {
+        preferences.setSummaryUpcomingBillsEnabled(enabled)
+    }
+
+    fun setSummaryReviewCounts(enabled: Boolean) = viewModelScope.launch {
+        preferences.setSummaryReviewCountsEnabled(enabled)
+    }
+
+    fun setAutomaticBackupEnabled(enabled: Boolean) = viewModelScope.launch {
+        val settings = preferences.getSettingsOnce()
+        if (enabled && (settings.backupFolderUri.isNullOrBlank() ||
+                settings.backupPasswordCiphertext.isNullOrBlank())
+        ) {
+            statusMessage.value = "Choose a backup folder and set a password first"
+            return@launch
+        }
+        preferences.setAutomaticBackupEnabled(enabled)
+    }
+
+    fun setBackupFolder(uri: String) = viewModelScope.launch {
+        preferences.setBackupFolder(uri)
+        statusMessage.value = "Automatic backup folder updated"
+    }
+
+    fun reportBackupSetupError(message: String) = viewModelScope.launch {
+        preferences.reportBackupFailure(message)
+        statusMessage.value = message
+    }
+
+    fun setBackupPassword(password: String) = viewModelScope.launch {
+        if (password.length < 8) {
+            statusMessage.value = "Backup password must be at least 8 characters"
+            return@launch
+        }
+        val passwordChars = password.toCharArray()
+        runCatching {
+            BackupPasswordStore().encrypt(passwordChars)
+        }.onSuccess { encrypted ->
+            preferences.setBackupPasswordCiphertext(encrypted)
+            statusMessage.value = "Backup password saved securely on this device"
+        }.onFailure { error ->
+            statusMessage.value = "Could not protect the backup password: ${error.message}"
+        }.also {
+            passwordChars.fill('\u0000')
+        }
     }
 
     fun setCashWalletEnabled(enabled: Boolean) = viewModelScope.launch {
@@ -210,6 +276,50 @@ class SettingsViewModel(
         }
     }
 
+    fun previewEncryptedBackup(context: Context, uri: Uri, password: String) {
+        val passwordChars = password.toCharArray()
+        viewModelScope.launch {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    backupManager.previewEncryptedBackup(input, passwordChars)
+                } ?: throw IllegalStateException("Could not open the selected backup")
+            }.onSuccess { summary ->
+                pendingEncryptedRestore?.second?.fill('\u0000')
+                pendingEncryptedRestore = uri to passwordChars
+                encryptedRestorePreview.value = summary
+            }.onFailure { error ->
+                passwordChars.fill('\u0000')
+                statusMessage.value = "Backup preview failed: ${error.message}"
+            }
+        }
+    }
+
+    fun confirmEncryptedBackupRestore(context: Context) {
+        val pending = pendingEncryptedRestore ?: return
+        viewModelScope.launch {
+            runCatching {
+                context.contentResolver.openInputStream(pending.first)?.use { input ->
+                    backupManager.restoreEncryptedBackup(input, pending.second)
+                } ?: throw IllegalStateException("Could not reopen the selected backup")
+            }.onSuccess { summary ->
+                statusMessage.value = "Restored ${summary.transactionsCount} transactions"
+                com.tracker.app.widget.WidgetUpdater.refreshAllAsync(context)
+                encryptedRestorePreview.value = null
+            }.onFailure { error ->
+                statusMessage.value = "Restore failed: ${error.message}"
+                encryptedRestorePreview.value = null
+            }
+            pending.second.fill('\u0000')
+            pendingEncryptedRestore = null
+        }
+    }
+
+    fun dismissEncryptedBackupPreview() {
+        pendingEncryptedRestore?.second?.fill('\u0000')
+        pendingEncryptedRestore = null
+        encryptedRestorePreview.value = null
+    }
+
     fun clearStatusMessage() {
         statusMessage.value = null
     }
@@ -275,6 +385,12 @@ class SettingsViewModel(
     fun dismissUpdateDialog() {
         if (availableUpdate.value?.isDownloading == true) return
         availableUpdate.value = null
+    }
+
+    override fun onCleared() {
+        pendingEncryptedRestore?.second?.fill('\u0000')
+        pendingEncryptedRestore = null
+        super.onCleared()
     }
 
     companion object {

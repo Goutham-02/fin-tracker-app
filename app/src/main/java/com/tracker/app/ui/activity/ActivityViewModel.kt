@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.tracker.app.data.local.dao.TransactionWithCategory
+import com.tracker.app.data.local.dao.OutstandingReimbursement
 import com.tracker.app.data.local.entity.AccountTagEntity
 import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.local.entity.TransactionEntity
@@ -14,7 +15,10 @@ import com.tracker.app.data.local.entity.TransactionType
 import com.tracker.app.data.preferences.UserPreferencesRepository
 import com.tracker.app.data.preferences.UserSettings
 import com.tracker.app.data.repository.ActivityFilter
+import com.tracker.app.data.repository.ExpenseSplitDetails
+import com.tracker.app.data.repository.ReimbursementInput
 import com.tracker.app.data.repository.TransactionRepository
+import com.tracker.app.data.repository.TransactionSplitInput
 import com.tracker.app.domain.util.DateTimeUtils
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -44,6 +48,9 @@ data class ActivityUiState(
     val minAmountPaise: Long? = null,
     val categories: List<CategoryEntity> = emptyList(),
     val accountTags: Map<String, String> = emptyMap(),
+    val expenseSplitDetails: Map<Long, ExpenseSplitDetails> = emptyMap(),
+    val outstandingReimbursements: List<OutstandingReimbursement> = emptyList(),
+    val statusMessage: String? = null,
     val privacyMode: Boolean = false
 )
 
@@ -60,6 +67,8 @@ class ActivityViewModel(
     private val selectedSource = MutableStateFlow<TransactionSource?>(null)
     private val selectedDateRange = MutableStateFlow(DateRangePreset.ALL)
     private val minAmountPaise = MutableStateFlow<Long?>(null)
+    private val expenseSplitDetails = MutableStateFlow<Map<Long, ExpenseSplitDetails>>(emptyMap())
+    private val statusMessage = MutableStateFlow<String?>(null)
 
     private val filterFlow = combine<Any?, ActivityFilter>(
         searchQuery.debounce(180),
@@ -107,13 +116,21 @@ class ActivityViewModel(
         minAmountPaise,
         repository.observeCategories(),
         repository.observeAccountTags(),
-        preferences.settings
+        preferences.settings,
+        expenseSplitDetails,
+        repository.observeOutstandingReimbursements(),
+        statusMessage
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val categories = arr[6] as List<CategoryEntity>
         @Suppress("UNCHECKED_CAST")
         val tags = arr[7] as List<AccountTagEntity>
         val settings = arr[8] as UserSettings
+        @Suppress("UNCHECKED_CAST")
+        val splitDetails = arr[9] as Map<Long, ExpenseSplitDetails>
+        @Suppress("UNCHECKED_CAST")
+        val reimbursements = arr[10] as List<OutstandingReimbursement>
+        val message = arr[11] as String?
         ActivityUiState(
             searchQuery = arr[0] as String,
             selectedType = arr[1] as TransactionType?,
@@ -123,6 +140,9 @@ class ActivityViewModel(
             minAmountPaise = arr[5] as Long?,
             categories = categories,
             accountTags = tags.associate { it.last4 to it.label },
+            expenseSplitDetails = splitDetails,
+            outstandingReimbursements = reimbursements,
+            statusMessage = message,
             privacyMode = settings.privacyMode
         )
     }.stateIn(
@@ -166,11 +186,57 @@ class ActivityViewModel(
 
     fun updateTransaction(tx: TransactionEntity) {
         viewModelScope.launch {
-            repository.updateTransaction(tx)
-            if (tx.categoryId != null && tx.merchant.isNotBlank()) {
-                repository.upsertRule(tx.merchant, tx.categoryId)
+            runCatching {
+                repository.updateTransaction(tx)
+                if (tx.categoryId != null && tx.merchant.isNotBlank()) {
+                    repository.upsertRule(tx.merchant, tx.categoryId)
+                }
+            }.onFailure { error ->
+                statusMessage.value = "Could not update transaction: ${error.message}"
             }
         }
+    }
+
+    fun loadExpenseSplitDetails(transactionId: Long) {
+        if (transactionId in expenseSplitDetails.value) return
+        viewModelScope.launch {
+            val details = repository.getExpenseSplitDetails(transactionId)
+            expenseSplitDetails.value = expenseSplitDetails.value + (transactionId to details)
+        }
+    }
+
+    fun saveExpenseSplit(
+        transactionId: Long,
+        splits: List<TransactionSplitInput>,
+        reimbursements: List<ReimbursementInput>
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.saveExpenseSplit(transactionId, splits, reimbursements)
+                repository.getExpenseSplitDetails(transactionId)
+            }.onSuccess { details ->
+                expenseSplitDetails.value = expenseSplitDetails.value + (transactionId to details)
+                statusMessage.value = "Split saved"
+            }.onFailure { error ->
+                statusMessage.value = "Could not save split: ${error.message}"
+            }
+        }
+    }
+
+    fun linkReimbursementPayment(reimbursementId: Long, transactionId: Long) {
+        viewModelScope.launch {
+            runCatching {
+                repository.linkReimbursementPayment(reimbursementId, transactionId)
+            }.onSuccess {
+                statusMessage.value = "Reimbursement payment linked"
+            }.onFailure { error ->
+                statusMessage.value = "Could not link repayment: ${error.message}"
+            }
+        }
+    }
+
+    fun clearStatusMessage() {
+        statusMessage.value = null
     }
 
     fun deleteTransaction(id: Long, onDeleted: (TransactionEntity) -> Unit) {

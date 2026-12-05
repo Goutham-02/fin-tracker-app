@@ -1,9 +1,5 @@
 package com.tracker.app.ui.review
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -69,6 +67,11 @@ fun ReviewScreen(
     onAssignCategory: (com.tracker.app.data.local.entity.TransactionEntity, Long) -> Unit,
     onMarkNotExpense: (com.tracker.app.data.local.entity.TransactionEntity) -> Unit,
     onSkip: (String) -> Unit,
+    onSelectTransaction: (Long, Boolean) -> Unit,
+    onBulkAssignCategory: (Long) -> Unit,
+    onBulkIgnoreSelected: () -> Unit,
+    onUndoBulkAction: () -> Unit,
+    onDecideDuplicate: (ReviewDuplicatePair, Boolean) -> Unit,
     onSavePendingParse: (
         com.tracker.app.data.local.entity.PendingParseEntity,
         Long,
@@ -90,8 +93,8 @@ fun ReviewScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.items.isNotEmpty()) {
-                            "Review (${uiState.items.size} left)"
+                        text = if (uiState.items.isNotEmpty() || uiState.duplicatePairs.isNotEmpty()) {
+                            "Review (${uiState.items.size + uiState.duplicatePairs.size} items)"
                         } else {
                             "Review"
                         }
@@ -115,7 +118,7 @@ fun ReviewScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (!uiState.isLoading && uiState.items.isEmpty()) {
+            if (!uiState.isLoading && uiState.items.isEmpty() && uiState.duplicatePairs.isEmpty()) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -135,12 +138,12 @@ fun ReviewScreen(
                         )
                     }
                     Text(
-                        text = "All caught up ✓",
+                        text = if (uiState.totalInitialCount > 0) "Items skipped" else "All caught up ✓",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Every transaction is sorted and ready.",
+                        text = if (uiState.totalInitialCount > 0) "Skipped items are still waiting for review." else "Every transaction is sorted and ready.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -153,19 +156,44 @@ fun ReviewScreen(
                         Text("Done")
                     }
                 }
-            } else if (uiState.items.isNotEmpty()) {
-                val current = uiState.items.first()
-                AnimatedContent(
-                    targetState = current,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "reviewCard"
-                ) { item ->
-                    when (item) {
-                        is ReviewCardItem.UncategorizedTx -> {
-                            UncategorizedReviewCard(
+            } else if (uiState.items.isNotEmpty() || uiState.duplicatePairs.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (uiState.duplicatePairs.isNotEmpty()) {
+                        item(key = "duplicate_heading") {
+                            Text("Possible duplicates", style = MaterialTheme.typography.titleMedium)
+                        }
+                        items(uiState.duplicatePairs, key = { "duplicate_${it.stableKey}" }) { pair ->
+                            DuplicatePairCard(
+                                pair = pair,
+                                privacyMode = uiState.privacyMode,
+                                onMerge = { onDecideDuplicate(pair, true) },
+                                onKeepBoth = { onDecideDuplicate(pair, false) }
+                            )
+                        }
+                    }
+                    if (uiState.selectedTransactionIds.isNotEmpty() || uiState.canUndoBulkAction) {
+                        item(key = "bulk_actions") {
+                            BulkReviewActions(
+                                selectedCount = uiState.selectedTransactionIds.size,
+                                categories = uiState.categories,
+                                canUndo = uiState.canUndoBulkAction,
+                                onAssign = onBulkAssignCategory,
+                                onIgnore = onBulkIgnoreSelected,
+                                onUndo = onUndoBulkAction
+                            )
+                        }
+                    }
+                    items(uiState.items, key = { it.stableKey }) { item ->
+                        when (item) {
+                            is ReviewCardItem.UncategorizedTx -> UncategorizedReviewCard(
                                 item = item,
                                 categories = uiState.categories,
                                 privacyMode = uiState.privacyMode,
+                                selected = item.tx.id in uiState.selectedTransactionIds,
+                                onSelectionChange = { onSelectTransaction(item.tx.id, it) },
                                 onSelectCategory = { catId ->
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onAssignCategory(item.tx, catId)
@@ -176,9 +204,7 @@ fun ReviewScreen(
                                     onMarkNotExpense(item.tx)
                                 }
                             )
-                        }
-                        is ReviewCardItem.UnparsedSms -> {
-                            UnparsedSmsReviewCard(
+                            is ReviewCardItem.UnparsedSms -> UnparsedSmsReviewCard(
                                 item = item,
                                 categories = uiState.categories,
                                 onSave = { amountPaise, merchant, type, catId ->
@@ -196,12 +222,100 @@ fun ReviewScreen(
     }
 }
 
+@Composable
+private fun BulkReviewActions(
+    selectedCount: Int,
+    categories: List<CategoryEntity>,
+    canUndo: Boolean,
+    onAssign: (Long) -> Unit,
+    onIgnore: () -> Unit,
+    onUndo: () -> Unit
+) {
+    Surface(shape = CardShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("$selectedCount selected", style = MaterialTheme.typography.titleSmall)
+            if (selectedCount > 0) {
+                Text("Categorize all selected:", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { category ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { onAssign(category.id) },
+                            label = { Text(category.name) },
+                            shape = PillShape
+                        )
+                    }
+                }
+                OutlinedButton(onClick = onIgnore, modifier = Modifier.fillMaxWidth()) {
+                    Text("Ignore selected transactions")
+                }
+            }
+            if (canUndo) {
+                TextButton(onClick = onUndo) { Text("Undo last bulk action") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuplicatePairCard(
+    pair: ReviewDuplicatePair,
+    privacyMode: Boolean,
+    onMerge: () -> Unit,
+    onKeepBoth: () -> Unit
+) {
+    Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(pair.first, pair.second).forEach { transaction ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            transaction.merchant.ifBlank { transaction.note.ifBlank { "Transaction" } },
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2
+                        )
+                        Text(
+                            IndianCurrencyFormatter.format(
+                                transaction.amountPaise,
+                                isMasked = privacyMode
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "${transaction.source.displayLabel} · ${DateTimeUtils.formatFullDateTime(transaction.timestamp)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onMerge, modifier = Modifier.weight(1f)) { Text("Merge") }
+                OutlinedButton(onClick = onKeepBoth, modifier = Modifier.weight(1f)) {
+                    Text("Keep both")
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UncategorizedReviewCard(
     item: ReviewCardItem.UncategorizedTx,
     categories: List<CategoryEntity>,
     privacyMode: Boolean,
+    selected: Boolean,
+    onSelectionChange: (Boolean) -> Unit,
     onSelectCategory: (Long) -> Unit,
     onSkip: () -> Unit,
     onNotExpense: () -> Unit
@@ -212,7 +326,6 @@ private fun UncategorizedReviewCard(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -223,16 +336,19 @@ private fun UncategorizedReviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Text(
-                        text = tx.source.displayLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = onSelectionChange
                     )
+                    Surface(shape = PillShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text(
+                            text = tx.source.displayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
                 Text(
                     text = DateTimeUtils.formatFullDateTime(tx.timestamp),
@@ -305,8 +421,10 @@ private fun UncategorizedReviewCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TextButton(onClick = onNotExpense) {
-                    Text("Not an expense")
+                if (tx.type == TransactionType.EXPENSE) {
+                    TextButton(onClick = onNotExpense) {
+                        Text("Not an expense")
+                    }
                 }
                 TextButton(onClick = onSkip) {
                     Text("Skip")
@@ -336,7 +454,6 @@ private fun UnparsedSmsReviewCard(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -395,7 +512,8 @@ private fun UnparsedSmsReviewCard(
                 listOf(
                     TransactionType.EXPENSE to "Expense",
                     TransactionType.INCOME to "Income",
-                    TransactionType.TRANSFER to "Transfer"
+                    TransactionType.TRANSFER to "Transfer",
+                    TransactionType.REFUND to "Refund"
                 ).forEach { (t, label) ->
                     FilterChip(
                         selected = selectedType == t,
@@ -410,7 +528,7 @@ private fun UnparsedSmsReviewCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                categories.take(8).forEach { cat ->
+                categories.forEach { cat ->
                     FilterChip(
                         selected = selectedCategoryId == cat.id,
                         onClick = { selectedCategoryId = cat.id },

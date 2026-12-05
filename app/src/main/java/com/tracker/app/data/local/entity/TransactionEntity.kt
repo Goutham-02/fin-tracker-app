@@ -36,5 +36,6 @@ data class TransactionEntity(
     val refNo: String? = null,
     val linkedTransactionId: Long? = null,
     val rawSmsBody: String? = null,
-    val isIgnoredFromReview: Boolean = false
+    val isIgnoredFromReview: Boolean = false,
+    val mySharePaise: Long? = null
 )

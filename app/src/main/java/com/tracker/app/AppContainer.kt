@@ -2,6 +2,7 @@ package com.tracker.app
 
 import android.content.Context
 import com.tracker.app.data.backup.BackupExportManager
+import com.tracker.app.data.backup.BackupPasswordStore
 import com.tracker.app.data.local.TrackerDatabase
 import com.tracker.app.data.preferences.UserPreferencesRepository
 import com.tracker.app.data.repository.TransactionRepository
@@ -77,8 +78,10 @@ class AppContainer(context: Context) {
     }
 
     val backupExportManager: BackupExportManager by lazy {
-        BackupExportManager(database)
+        BackupExportManager(database, preferencesRepository)
     }
+
+    val backupPasswordStore: BackupPasswordStore by lazy { BackupPasswordStore() }
 
     val appUpdateManager: com.tracker.app.data.update.AppUpdateManager by lazy {
         com.tracker.app.data.update.AppUpdateManager(appContext)
