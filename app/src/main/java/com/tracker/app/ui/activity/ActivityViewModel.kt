@@ -182,7 +182,7 @@ class ActivityViewModel(
 
     fun restoreTransaction(tx: TransactionEntity) {
         viewModelScope.launch {
-            repository.insertDirect(tx.copy(id = 0L))
+            repository.insertDirect(tx)
         }
     }
 

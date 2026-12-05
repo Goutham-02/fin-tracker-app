@@ -273,10 +273,10 @@ fun HomeScreen(
                         )
                         val result = snackbarHostState.showSnackbar(
                             message = "Saved $amtText · ${draft.merchant}",
-                            actionLabel = "Undo",
+                            actionLabel = if (insertedId > 0L) "Undo" else null,
                             duration = SnackbarDuration.Short
                         )
-                        if (result == SnackbarResult.ActionPerformed) {
+                        if (insertedId > 0L && result == SnackbarResult.ActionPerformed) {
                             onDeleteTransaction(insertedId) {}
                         }
                     }

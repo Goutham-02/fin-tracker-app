@@ -157,6 +157,11 @@ class BackupExportManager(
         val text = inputStream.bufferedReader().use { it.readText() }
         val root = JSONObject(text)
 
+        require(root.optInt("version", -1) == 1) { "Unsupported or invalid Tracker backup" }
+        require(listOf("categories", "transactions", "rules", "budgets", "accountTags").all {
+            root.optJSONArray(it) != null
+        }) { "Tracker backup is missing required data" }
+
         val categoriesJson = root.optJSONArray("categories") ?: JSONArray()
         val transactionsJson = root.optJSONArray("transactions") ?: JSONArray()
         val rulesJson = root.optJSONArray("rules") ?: JSONArray()

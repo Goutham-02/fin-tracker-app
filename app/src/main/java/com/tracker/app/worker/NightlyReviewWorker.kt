@@ -65,9 +65,9 @@ object NightlyReviewScheduler {
     ): Long {
         val targetTime = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
         var target = now.toLocalDate().atTime(targetTime)
-        if (!target.isAfter(now.plusMinutes(1))) {
+        if (!target.isAfter(now)) {
             target = target.plusDays(1)
         }
-        return Duration.between(now, target).toMillis().coerceAtLeast(60_000L)
+        return Duration.between(now, target).toMillis().coerceAtLeast(1L)
     }
 }

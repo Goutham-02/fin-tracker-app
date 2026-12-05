@@ -147,7 +147,7 @@ class HomeViewModel(
                     explicitCategoryId = tx.categoryId,
                     postCaptureNotification = false
                 )
-                onSaved(res.transactionId)
+                onSaved(if (res.wasMerged) -res.transactionId else res.transactionId)
             } else {
                 val cleanedMerchant = MerchantCleaner.clean(tx.merchant).ifBlank { tx.merchant }
                 val normalizedTx = tx.copy(merchant = cleanedMerchant)
@@ -180,7 +180,7 @@ class HomeViewModel(
 
     fun restoreTransaction(tx: TransactionEntity) {
         viewModelScope.launch {
-            repository.insertDirect(tx.copy(id = 0L))
+            repository.insertDirect(tx)
         }
     }
 

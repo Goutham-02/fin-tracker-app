@@ -15,6 +15,7 @@ import com.tracker.app.service.PersistentNotificationService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class NotificationReplyReceiver : BroadcastReceiver() {
 
@@ -89,6 +90,10 @@ class NotificationReplyReceiver : BroadcastReceiver() {
                     NotificationHelper.NOTIF_ID_PERSISTENT,
                     updated
                 )
+                delay(5_000)
+                if (container.lastQuickReplyConfirmation.value == confirmation) {
+                    container.lastQuickReplyConfirmation.value = null
+                }
             } finally {
                 pendingResult.finish()
             }

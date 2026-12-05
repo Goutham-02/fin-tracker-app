@@ -77,7 +77,7 @@ class PersistentNotificationService : Service() {
                     context = this@PersistentNotificationService,
                     todaySpentPaise = todaySpent,
                     privacyMode = settings.privacyMode,
-                    lastQuickReplyConfirmation = lastReply ?: replyConfirmation
+                    lastQuickReplyConfirmation = if (settings.privacyMode) null else lastReply
                 )
                 NotificationHelper.notifySafe(
                     this@PersistentNotificationService,

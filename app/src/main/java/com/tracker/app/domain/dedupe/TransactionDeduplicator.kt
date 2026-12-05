@@ -72,7 +72,11 @@ class TransactionDeduplicator(
             minTs = minTs,
             maxTs = maxTs,
             targetTs = incoming.timestamp
-        ).filter { isTypeCompatible(it.type, incoming.type) }
+        ).filter {
+            isTypeCompatible(it.type, incoming.type) &&
+                it.source != incoming.source &&
+                (it.refNo.isNullOrBlank() || incoming.refNo.isNullOrBlank() || it.refNo == incoming.refNo)
+        }
 
         if (candidates.isEmpty()) return null
 
