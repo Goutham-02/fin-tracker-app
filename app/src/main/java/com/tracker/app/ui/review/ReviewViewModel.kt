@@ -112,11 +112,15 @@ class ReviewViewModel(
                 }
             }
         }
+        val activeTxIds = active
+            .filterIsInstance<ReviewCardItem.UncategorizedTx>()
+            .map { it.tx.id }
+            .toSet()
         ReviewUiState(
             items = active,
             duplicatePairs = duplicatePairs,
             categories = categories,
-            selectedTransactionIds = selected,
+            selectedTransactionIds = selected.intersect(activeTxIds),
             canUndoBulkAction = undo != null,
             privacyMode = settings.privacyMode,
             totalInitialCount = allItems.size,
@@ -129,6 +133,7 @@ class ReviewViewModel(
     )
 
     fun assignCategory(tx: TransactionEntity, categoryId: Long) {
+        selectedIds.value = selectedIds.value - tx.id
         viewModelScope.launch {
             repository.assignCategory(
                 txId = tx.id,
@@ -139,12 +144,16 @@ class ReviewViewModel(
     }
 
     fun markNotAnExpense(tx: TransactionEntity) {
+        selectedIds.value = selectedIds.value - tx.id
         viewModelScope.launch {
             repository.markNotExpense(tx.id, TransactionType.TRANSFER)
         }
     }
 
     fun skipItem(key: String) {
+        key.removePrefix("tx_").toLongOrNull()?.let { id ->
+            selectedIds.value = selectedIds.value - id
+        }
         skippedKeys.value = skippedKeys.value + key
     }
 
@@ -184,11 +193,16 @@ class ReviewViewModel(
         val previous = lastBulkUndo.value ?: return
         lastBulkUndo.value = null
         viewModelScope.launch {
-            previous.forEach { repository.updateTransaction(it) }
+            previous.forEach { tx ->
+                runCatching { repository.updateTransaction(tx) }
+            }
         }
     }
 
     fun decideDuplicate(pair: ReviewDuplicatePair, merge: Boolean) {
+        if (merge) {
+            selectedIds.value = selectedIds.value - pair.second.id
+        }
         viewModelScope.launch {
             repository.recordDuplicateDecision(
                 pair.first.id,

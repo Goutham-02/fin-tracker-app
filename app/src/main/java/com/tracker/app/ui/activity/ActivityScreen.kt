@@ -96,6 +96,9 @@ fun ActivityScreen(
 
     var searchExpanded by remember { mutableStateOf(uiState.searchQuery.isNotEmpty()) }
     var editingItem by remember { mutableStateOf<TransactionWithCategory?>(null) }
+    val liveEditingItem = editingItem?.let { current ->
+        pagedItems.itemSnapshotList.items.firstOrNull { it.transaction.id == current.transaction.id } ?: current
+    }
     var dateMenuExpanded by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
 
@@ -332,7 +335,7 @@ fun ActivityScreen(
         }
     }
 
-    editingItem?.let { detail ->
+    liveEditingItem?.let { detail ->
         val acctLabel = detail.transaction.accountLast4?.let { uiState.accountTags[it] }
         TransactionDetailSheet(
             item = detail,

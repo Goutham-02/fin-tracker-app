@@ -264,7 +264,7 @@ class TransactionRepository(
                 val paid = transactionDao.getRepaidAmount(old.id)
                 val retained = reimbursements.firstOrNull { it.id == old.id }
                 require(paid == 0L || retained?.let {
-                    it.person == old.person && it.amountOwedPaise == old.amountOwedPaise
+                    it.person.trim() == old.person && it.amountOwedPaise == old.amountOwedPaise
                 } == true) {
                     "A reimbursement with repayments cannot be removed or changed"
                 }

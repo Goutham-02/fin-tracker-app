@@ -97,48 +97,66 @@ class MainActivity : FragmentActivity() {
         NotificationHelper.ensureChannels(this)
 
         setContent {
-            val settings by container.preferencesRepository.settings
-                .collectAsState(initial = UserSettings())
+            val loadedSettings by container.preferencesRepository.settings
+                .collectAsState(initial = null)
+            val settings = loadedSettings ?: UserSettings()
             var unlocked by rememberSaveable { mutableStateOf(false) }
 
-            LaunchedEffect(settings.persistentNotificationEnabled, settings.onboardingCompleted) {
-                if (settings.persistentNotificationEnabled && settings.onboardingCompleted) {
+            LaunchedEffect(
+                loadedSettings?.persistentNotificationEnabled,
+                loadedSettings?.weeklySummaryEnabled,
+                loadedSettings?.monthlySummaryEnabled,
+                loadedSettings?.onboardingCompleted
+            ) {
+                val activeSettings = loadedSettings ?: return@LaunchedEffect
+                val needsNotificationPermission = activeSettings.persistentNotificationEnabled ||
+                    activeSettings.weeklySummaryEnabled ||
+                    activeSettings.monthlySummaryEnabled
+                if (needsNotificationPermission && activeSettings.onboardingCompleted &&
+                    !NotificationHelper.hasPostNotificationPermission(this@MainActivity) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                if (activeSettings.persistentNotificationEnabled && activeSettings.onboardingCompleted) {
                     if (NotificationHelper.hasPostNotificationPermission(this@MainActivity)) {
                         PersistentNotificationService.start(this@MainActivity)
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                } else if (!settings.persistentNotificationEnabled) {
+                } else if (!activeSettings.persistentNotificationEnabled) {
                     PersistentNotificationService.stop(this@MainActivity)
                 }
             }
 
-            LaunchedEffect(settings.nightlyReviewHour, settings.nightlyReviewMinute) {
+            LaunchedEffect(loadedSettings?.nightlyReviewHour, loadedSettings?.nightlyReviewMinute) {
+                val activeSettings = loadedSettings ?: return@LaunchedEffect
                 NightlyReviewScheduler.scheduleNext(
                     context = this@MainActivity,
-                    hour = settings.nightlyReviewHour,
-                    minute = settings.nightlyReviewMinute
+                    hour = activeSettings.nightlyReviewHour,
+                    minute = activeSettings.nightlyReviewMinute
                 )
             }
 
-            LaunchedEffect(settings.weeklySummaryEnabled) {
-                if (settings.weeklySummaryEnabled) {
+            LaunchedEffect(loadedSettings?.weeklySummaryEnabled) {
+                val activeSettings = loadedSettings ?: return@LaunchedEffect
+                if (activeSettings.weeklySummaryEnabled) {
                     com.tracker.app.worker.WeeklySummaryScheduler.schedule(this@MainActivity)
                 } else {
                     com.tracker.app.worker.WeeklySummaryScheduler.cancel(this@MainActivity)
                 }
             }
 
-            LaunchedEffect(settings.automaticBackupEnabled) {
-                if (settings.automaticBackupEnabled) {
+            LaunchedEffect(loadedSettings?.automaticBackupEnabled) {
+                val activeSettings = loadedSettings ?: return@LaunchedEffect
+                if (activeSettings.automaticBackupEnabled) {
                     com.tracker.app.worker.AutomaticBackupWorker.schedule(this@MainActivity)
                 } else {
                     com.tracker.app.worker.AutomaticBackupWorker.cancel(this@MainActivity)
                 }
             }
 
-            LaunchedEffect(settings.monthlySummaryEnabled) {
-                if (settings.monthlySummaryEnabled) {
+            LaunchedEffect(loadedSettings?.monthlySummaryEnabled) {
+                val activeSettings = loadedSettings ?: return@LaunchedEffect
+                if (activeSettings.monthlySummaryEnabled) {
                     com.tracker.app.worker.MonthlySummaryScheduler.schedule(this@MainActivity)
                 } else {
                     com.tracker.app.worker.MonthlySummaryScheduler.cancel(this@MainActivity)

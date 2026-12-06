@@ -234,9 +234,11 @@ class SettingsViewModel(
     fun exportCsv(context: Context, uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    backupManager.exportCsv(out)
-                } ?: 0
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        backupManager.exportCsv(out)
+                    } ?: 0
+                }
             }.onSuccess { count ->
                 statusMessage.value = "Exported $count transactions to CSV"
             }.onFailure { err ->
@@ -248,9 +250,11 @@ class SettingsViewModel(
     fun exportBackupJson(context: Context, uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    backupManager.exportJsonBackup(out)
-                } ?: 0
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        backupManager.exportJsonBackup(out)
+                    } ?: 0
+                }
             }.onSuccess { count ->
                 statusMessage.value = "Backup saved ($count transactions)"
             }.onFailure { err ->
@@ -262,8 +266,10 @@ class SettingsViewModel(
     fun restoreBackupJson(context: Context, uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    backupManager.restoreJsonBackup(input)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        backupManager.restoreJsonBackup(input)
+                    }
                 }
             }.onSuccess { summary ->
                 if (summary != null) {
@@ -280,9 +286,11 @@ class SettingsViewModel(
         val passwordChars = password.toCharArray()
         viewModelScope.launch {
             runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    backupManager.previewEncryptedBackup(input, passwordChars)
-                } ?: throw IllegalStateException("Could not open the selected backup")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        backupManager.previewEncryptedBackup(input, passwordChars)
+                    } ?: throw IllegalStateException("Could not open the selected backup")
+                }
             }.onSuccess { summary ->
                 pendingEncryptedRestore?.second?.fill('\u0000')
                 pendingEncryptedRestore = uri to passwordChars
@@ -296,21 +304,25 @@ class SettingsViewModel(
 
     fun confirmEncryptedBackupRestore(context: Context) {
         val pending = pendingEncryptedRestore ?: return
+        pendingEncryptedRestore = null
+        encryptedRestorePreview.value = null
         viewModelScope.launch {
-            runCatching {
-                context.contentResolver.openInputStream(pending.first)?.use { input ->
-                    backupManager.restoreEncryptedBackup(input, pending.second)
-                } ?: throw IllegalStateException("Could not reopen the selected backup")
-            }.onSuccess { summary ->
-                statusMessage.value = "Restored ${summary.transactionsCount} transactions"
-                com.tracker.app.widget.WidgetUpdater.refreshAllAsync(context)
-                encryptedRestorePreview.value = null
-            }.onFailure { error ->
-                statusMessage.value = "Restore failed: ${error.message}"
-                encryptedRestorePreview.value = null
+            try {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(pending.first)?.use { input ->
+                            backupManager.restoreEncryptedBackup(input, pending.second)
+                        } ?: throw IllegalStateException("Could not reopen the selected backup")
+                    }
+                }.onSuccess { summary ->
+                    statusMessage.value = "Restored ${summary.transactionsCount} transactions"
+                    com.tracker.app.widget.WidgetUpdater.refreshAllAsync(context)
+                }.onFailure { error ->
+                    statusMessage.value = "Restore failed: ${error.message}"
+                }
+            } finally {
+                pending.second.fill('\u0000')
             }
-            pending.second.fill('\u0000')
-            pendingEncryptedRestore = null
         }
     }
 

@@ -248,7 +248,7 @@ fun TransactionDetailSheet(
                 )
             }
 
-            if (allowSplitAndReimbursements && selectedType == TransactionType.INCOME) {
+            if (allowSplitAndReimbursements && tx.type == TransactionType.INCOME) {
                 val eligible = outstandingReimbursements.filter {
                     tx.amountPaise <= it.outstandingPaise
                 }

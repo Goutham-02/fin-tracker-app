@@ -180,32 +180,54 @@ interface TransactionDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(
-            CASE
-                WHEN t.type = 'EXPENSE' AND (c.id IS NULL OR c.isExcludedFromTotals = 0) THEN COALESCE(t.mySharePaise, t.amountPaise)
-                WHEN t.type = 'REFUND' AND (c.id IS NULL OR c.isExcludedFromTotals = 0) THEN -COALESCE(t.mySharePaise, t.amountPaise)
-                ELSE 0
-            END
-        ), 0)
-        FROM transactions t
-        LEFT JOIN categories c ON t.categoryId = c.id
-        WHERE t.timestamp >= :startMs AND t.timestamp < :endMs
+        SELECT COALESCE(SUM(spend.amountPaise), 0)
+        FROM (
+            SELECT CASE
+                WHEN t.type = 'EXPENSE' THEN COALESCE(t.mySharePaise, t.amountPaise)
+                ELSE -COALESCE(t.mySharePaise, t.amountPaise)
+            END AS amountPaise
+            FROM transactions t
+            LEFT JOIN categories c ON t.categoryId = c.id
+            WHERE (t.type = 'EXPENSE' OR t.type = 'REFUND')
+              AND (c.id IS NULL OR c.isExcludedFromTotals = 0)
+              AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transactionId = t.id)
+              AND t.timestamp >= :startMs AND t.timestamp < :endMs
+            UNION ALL
+            SELECT s.mySharePaise AS amountPaise
+            FROM transaction_splits s
+            JOIN transactions t ON t.id = s.transactionId
+            LEFT JOIN categories c ON s.categoryId = c.id
+            WHERE t.type = 'EXPENSE'
+              AND (c.id IS NULL OR c.isExcludedFromTotals = 0)
+              AND t.timestamp >= :startMs AND t.timestamp < :endMs
+        ) spend
         """
     )
     fun observeNetSpentBetween(startMs: Long, endMs: Long): Flow<Long>
 
     @Query(
         """
-        SELECT COALESCE(SUM(
-            CASE
-                WHEN t.type = 'EXPENSE' AND (c.id IS NULL OR c.isExcludedFromTotals = 0) THEN COALESCE(t.mySharePaise, t.amountPaise)
-                WHEN t.type = 'REFUND' AND (c.id IS NULL OR c.isExcludedFromTotals = 0) THEN -COALESCE(t.mySharePaise, t.amountPaise)
-                ELSE 0
-            END
-        ), 0)
-        FROM transactions t
-        LEFT JOIN categories c ON t.categoryId = c.id
-        WHERE t.timestamp >= :startMs AND t.timestamp < :endMs
+        SELECT COALESCE(SUM(spend.amountPaise), 0)
+        FROM (
+            SELECT CASE
+                WHEN t.type = 'EXPENSE' THEN COALESCE(t.mySharePaise, t.amountPaise)
+                ELSE -COALESCE(t.mySharePaise, t.amountPaise)
+            END AS amountPaise
+            FROM transactions t
+            LEFT JOIN categories c ON t.categoryId = c.id
+            WHERE (t.type = 'EXPENSE' OR t.type = 'REFUND')
+              AND (c.id IS NULL OR c.isExcludedFromTotals = 0)
+              AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transactionId = t.id)
+              AND t.timestamp >= :startMs AND t.timestamp < :endMs
+            UNION ALL
+            SELECT s.mySharePaise AS amountPaise
+            FROM transaction_splits s
+            JOIN transactions t ON t.id = s.transactionId
+            LEFT JOIN categories c ON s.categoryId = c.id
+            WHERE t.type = 'EXPENSE'
+              AND (c.id IS NULL OR c.isExcludedFromTotals = 0)
+              AND t.timestamp >= :startMs AND t.timestamp < :endMs
+        ) spend
         """
     )
     suspend fun getNetSpentBetweenOnce(startMs: Long, endMs: Long): Long

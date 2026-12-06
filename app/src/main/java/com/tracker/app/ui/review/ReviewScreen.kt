@@ -155,6 +155,11 @@ fun ReviewScreen(
                     ) {
                         Text("Done")
                     }
+                    if (uiState.canUndoBulkAction) {
+                        TextButton(onClick = onUndoBulkAction) {
+                            Text("Undo last bulk action")
+                        }
+                    }
                 }
             } else if (uiState.items.isNotEmpty() || uiState.duplicatePairs.isNotEmpty()) {
                 LazyColumn(
@@ -236,8 +241,8 @@ private fun BulkReviewActions(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("$selectedCount selected", style = MaterialTheme.typography.titleSmall)
             if (selectedCount > 0) {
+                Text("$selectedCount selected", style = MaterialTheme.typography.titleSmall)
                 Text("Categorize all selected:", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { category ->
@@ -267,7 +272,11 @@ private fun DuplicatePairCard(
     onMerge: () -> Unit,
     onKeepBoth: () -> Unit
 ) {
-    Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

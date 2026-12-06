@@ -444,27 +444,28 @@ class BackupExportManager(
         )
     }
 
-    suspend fun exportEncryptedBackup(outputStream: OutputStream, password: CharArray): Int {
-        require(password.size >= MIN_PASSWORD_LENGTH) { "Backup password must be at least 8 characters" }
-        val plaintext = ByteArrayOutputStream().also { exportJsonBackup(it) }.toByteArray()
-        try {
-            val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
-            val nonce = ByteArray(NONCE_BYTES).also(SecureRandom()::nextBytes)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, nonce))
-            val ciphertext = cipher.doFinal(plaintext)
-            DataOutputStream(outputStream).use { output ->
-                output.write(MAGIC)
-                output.write(salt)
-                output.write(nonce)
-                output.writeInt(ciphertext.size)
-                output.write(ciphertext)
+    suspend fun exportEncryptedBackup(outputStream: OutputStream, password: CharArray): Int =
+        withContext(Dispatchers.IO) {
+            require(password.size >= MIN_PASSWORD_LENGTH) { "Backup password must be at least 8 characters" }
+            val plaintext = ByteArrayOutputStream().also { exportJsonBackup(it) }.toByteArray()
+            try {
+                val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
+                val nonce = ByteArray(NONCE_BYTES).also(SecureRandom()::nextBytes)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, nonce))
+                val ciphertext = cipher.doFinal(plaintext)
+                DataOutputStream(outputStream).use { output ->
+                    output.write(MAGIC)
+                    output.write(salt)
+                    output.write(nonce)
+                    output.writeInt(ciphertext.size)
+                    output.write(ciphertext)
+                }
+                database.transactionDao().getAllOnce().size
+            } finally {
+                plaintext.fill(0)
             }
-            return database.transactionDao().getAllOnce().size
-        } finally {
-            plaintext.fill(0)
         }
-    }
 
     suspend fun previewEncryptedBackup(inputStream: InputStream, password: CharArray): RestoreSummary =
         withContext(Dispatchers.IO) {
@@ -485,14 +486,15 @@ class BackupExportManager(
             }
         }
 
-    suspend fun restoreEncryptedBackup(inputStream: InputStream, password: CharArray): RestoreSummary {
-        val plaintext = decryptBackup(inputStream, password)
-        return try {
-            restoreJsonBackup(ByteArrayInputStream(plaintext))
-        } finally {
-            plaintext.fill(0)
+    suspend fun restoreEncryptedBackup(inputStream: InputStream, password: CharArray): RestoreSummary =
+        withContext(Dispatchers.IO) {
+            val plaintext = decryptBackup(inputStream, password)
+            try {
+                restoreJsonBackup(ByteArrayInputStream(plaintext))
+            } finally {
+                plaintext.fill(0)
+            }
         }
-    }
 
     private fun decryptBackup(inputStream: InputStream, password: CharArray): ByteArray {
         require(password.size >= MIN_PASSWORD_LENGTH) { "Backup password must be at least 8 characters" }

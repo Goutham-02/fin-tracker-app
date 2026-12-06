@@ -40,28 +40,35 @@ class AutomaticBackupWorker(
         }
         try {
             val treeUri = android.net.Uri.parse(folder)
-            val filename = "tracker-auto-${FILE_DATE.format(Instant.now())}.tracker"
-            createdDocument = DocumentsContract.createDocument(
-                applicationContext.contentResolver,
+            val parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
                 treeUri,
+                DocumentsContract.getTreeDocumentId(treeUri)
+            )
+            val filename = "tracker-auto-${FILE_DATE.format(Instant.now())}.tracker"
+            val documentUri = DocumentsContract.createDocument(
+                applicationContext.contentResolver,
+                parentDocumentUri,
                 "application/octet-stream",
                 filename
             ) ?: throw IllegalStateException("The selected folder could not create a backup file")
+            createdDocument = documentUri
 
-            val output = applicationContext.contentResolver.openOutputStream(createdDocument!!, "wt")
+            val output = applicationContext.contentResolver.openOutputStream(documentUri)
                 ?: throw IllegalStateException("The backup file could not be opened for writing")
             output.use { container.backupExportManager.exportEncryptedBackup(it, password) }
             retainLatestSeven(treeUri)
             preferences.reportBackupSuccess(System.currentTimeMillis())
-            password.fill('\u0000')
             return Result.success()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             createdDocument?.let { uri ->
                 runCatching { DocumentsContract.deleteDocument(applicationContext.contentResolver, uri) }
             }
             preferences.reportBackupFailure(error.message ?: "Automatic backup failed")
-            password.fill('\u0000')
             return Result.retry()
+        } finally {
+            password.fill('\u0000')
         }
     }
 
@@ -112,7 +119,7 @@ class AutomaticBackupWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
         }

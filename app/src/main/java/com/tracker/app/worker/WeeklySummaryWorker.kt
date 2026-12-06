@@ -66,10 +66,11 @@ private object SummaryNotification {
             val beforePreviousStart = DateTimeUtils.monthBoundsMillis(beforePreviousMonth).first
             listOf(previousStart, monthStart, beforePreviousStart, previousStart)
         } else {
-            val end = LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault())
-                .toInstant().toEpochMilli()
-            val currentStart = end - TimeUnit.DAYS.toMillis(7)
-            val previousStart = currentStart - TimeUnit.DAYS.toMillis(7)
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val end = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            val currentStart = today.minusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
+            val previousStart = today.minusDays(14).atStartOfDay(zone).toInstant().toEpochMilli()
             listOf(currentStart, end, previousStart, currentStart)
         }
         val dao = container.database.transactionDao()
@@ -151,7 +152,7 @@ object WeeklySummaryScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            ExistingPeriodicWorkPolicy.KEEP,
             request
         )
     }
@@ -187,7 +188,7 @@ object MonthlySummaryScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.KEEP,
             request
         )
     }

@@ -242,13 +242,17 @@ class ActivityViewModel(
     fun deleteTransaction(id: Long, onDeleted: (TransactionEntity) -> Unit) {
         viewModelScope.launch {
             val deleted = repository.deleteTransaction(id)
-            if (deleted != null) onDeleted(deleted)
+            if (deleted != null) {
+                expenseSplitDetails.value = expenseSplitDetails.value - id
+                onDeleted(deleted)
+            }
         }
     }
 
     fun restoreTransaction(tx: TransactionEntity) {
         viewModelScope.launch {
-            repository.insertDirect(tx)
+            expenseSplitDetails.value = expenseSplitDetails.value - tx.id
+            repository.insertDirect(tx.copy(mySharePaise = null))
         }
     }
 
