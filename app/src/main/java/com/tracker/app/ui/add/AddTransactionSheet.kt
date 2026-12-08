@@ -48,6 +48,7 @@ import com.tracker.app.data.local.entity.CategoryEntity
 import com.tracker.app.data.local.entity.TransactionType
 import com.tracker.app.domain.util.IndianCurrencyFormatter
 import com.tracker.app.ui.components.CategoryIcons
+import com.tracker.app.ui.components.DateTimePickerRow
 import com.tracker.app.ui.theme.HeroAmountTextStyle
 import com.tracker.app.ui.theme.PillShape
 
@@ -76,8 +77,15 @@ fun AddTransactionContent(
     var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var overriddenCategoryId by remember { mutableStateOf<Long?>(null) }
     var amountEditedManually by remember { mutableStateOf(false) }
+    var selectedTimestamp by remember { mutableStateOf(System.currentTimeMillis()) }
+    var dateTimeEditedManually by remember { mutableStateOf(false) }
 
     val inlinePreview = remember(noteText) { onExtractInlineAmountAndDate(noteText) }
+    val effectiveTimestamp = if (dateTimeEditedManually) {
+        selectedTimestamp
+    } else {
+        inlinePreview?.timestamp ?: selectedTimestamp
+    }
 
     val effectiveAmountPaise: Long = remember(keypadString, inlinePreview, amountEditedManually) {
         val manualPaise = if (keypadString.isNotEmpty()) {
@@ -139,7 +147,7 @@ fun AddTransactionContent(
                 merchant = merchantName,
                 type = selectedType,
                 categoryId = effectiveCategoryId,
-                timestamp = inlinePreview?.timestamp ?: System.currentTimeMillis()
+                timestamp = effectiveTimestamp
             )
         )
     }
@@ -219,6 +227,17 @@ fun AddTransactionContent(
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        DateTimePickerRow(
+            timestampMs = effectiveTimestamp,
+            onTimestampChange = { updatedTs ->
+                selectedTimestamp = updatedTs
+                dateTimeEditedManually = true
+            },
             modifier = Modifier.fillMaxWidth()
         )
 

@@ -365,6 +365,29 @@ object CategoryIcons {
         }
     }
 
+    val CalendarToday: ImageVector by lazy {
+        icon("CalendarToday") {
+            moveTo(19f, 4f); hLineTo(18f); vLineTo(2f); hLineTo(16f); vLineTo(4f); hLineTo(8f); vLineTo(2f)
+            hLineTo(6f); vLineTo(4f); hLineTo(5f); curveTo(3.89f, 4f, 3.01f, 4.9f, 3.01f, 6f)
+            lineTo(3f, 20f); curveTo(3f, 21.1f, 3.89f, 22f, 5f, 22f); hLineTo(19f)
+            curveTo(20.1f, 22f, 21f, 21.1f, 21f, 20f); vLineTo(6f); curveTo(21f, 4.9f, 20.1f, 4f, 19f, 4f); close()
+            moveTo(19f, 20f); hLineTo(5f); vLineTo(9f); hLineTo(19f); vLineTo(20f); close()
+        }
+    }
+
+    val Schedule: ImageVector by lazy {
+        icon("Schedule") {
+            moveTo(11.99f, 2f); curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.47f, 22f, 11.99f, 22f); curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 11.99f, 2f); close()
+            moveTo(12f, 20f); curveTo(7.58f, 20f, 4f, 16.42f, 4f, 12f)
+            curveTo(4f, 7.58f, 7.58f, 4f, 12f, 4f); curveTo(16.42f, 4f, 20f, 7.58f, 20f, 12f)
+            curveTo(20f, 16.42f, 16.42f, 20f, 12f, 20f); close()
+            moveTo(12.5f, 7f); hLineTo(11f); vLineTo(13f); lineTo(16.25f, 16.15f)
+            lineTo(17f, 14.92f); lineTo(12.5f, 12.25f); close()
+        }
+    }
+
     private fun androidx.compose.ui.graphics.vector.PathBuilder.hLineTo(x: Float) =
         horizontalLineTo(x)
 

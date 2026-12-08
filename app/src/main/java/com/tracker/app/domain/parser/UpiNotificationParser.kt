@@ -29,7 +29,9 @@ object UpiNotificationParser {
     )
 
     private val refundRegex = Regex("""(?i)\b(?:refund(?:ed)?|revers(?:al|ed)|credited\s*back)\b""")
-    private val paidRegex = Regex("""(?i)\b(?:paid(?!\s+you\b)|sent(?!\s+you\b)|transferred(?!\s+to\s+you\b)|debited|payment\s*(?:of\s*)?(?:₹|rs|inr)?\s*[\d,.]+\s*(?:to|completed|successful))\b""")
+    private val paidRegex = Regex(
+        """(?i)\b(?:paid(?!\s+you\b)|sent(?!\s+you\b)|transferred(?!\s+to\s+you\b)|debited|deducted|(?:bill\s+)?payment\s+(?:of\s+)?(?:₹|rs\.?|inr)?\s*[\d,.]+\s*(?:to|for|at|is\s+(?:complete|completed|successful|done)|was\s+(?:complete|completed|successful|done)|has\s+been\s+(?:completed|processed)|completed|complete|successful|succeeded|done)|(?:bill\s+)?payment\s+(?:is\s+|was\s+)?(?:completed|complete|successful|succeeded|done)|(?:₹|rs\.?|inr)\s*[\d,.]+\s+(?:bill\s+)?(?:payment\s+)?(?:paid|completed|complete|successful|succeeded|done)|bill\s+(?:of\s+)?(?:₹|rs\.?|inr)?\s*[\d,.]+\s+(?:is\s+|was\s+)?(?:paid|settled|cleared)|recharged?\s+(?:for\s+)?(?:₹|rs\.?|inr)?\s*[\d,.]+)"""
+    )
     private val receivedRegex = Regex("""(?i)\b(?:received|credited|got\s*paid|deposited|paid\s+you|sent\s+you)\b""")
 
     private val amountRegex = Regex("""(?i)(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)""")
@@ -47,6 +49,9 @@ object UpiNotificationParser {
     private val toMerchantGenericRegex = Regex(
         """(?i)\b(?:to|at|from)\s+([A-Za-z0-9 .&'_\-]{2,40}?)(?=\s*(?:\.|,|!|·|\bvia\b|\busing\b|\bon\b|\bref\b|\bupi\b|\(|\n|$))"""
     )
+    private val billForPayeeRegex = Regex(
+        """(?i)\b(?:bill\s+payment|payment|paid|recharged?)\s+(?:of\s+)?(?:₹|rs\.?|inr)?\s*[0-9][0-9,]*(?:\.\d{1,2})?\s+for\s+([A-Za-z0-9 .&'_\-]{2,45}?)(?=\s*(?:\.|,|!|·|\bwas\b|\bis\b|\bvia\b|\busing\b|\bfrom\b|\bwith\b|\bon\b|\bref\b|\bupi\b|\(|\n|$))"""
+    )
 
     fun parse(
         packageName: String,
@@ -60,7 +65,7 @@ object UpiNotificationParser {
             .filter { it.isNotEmpty() }
             .joinToString(" · ")
             .replace('\n', ' ')
-            .replace(Regex("""\s+"""), " ")
+            .replace(Regex("""[\s\u00A0\u2007\u202F]+"""), " ")
             .trim()
         if (combined.isEmpty()) return null
 
@@ -120,10 +125,15 @@ object UpiNotificationParser {
         toMerchantGenericRegex.find(combined)?.groupValues?.getOrNull(1)?.trim()
             ?.takeIf { isUsefulPayee(it) }?.let { return it }
 
+        billForPayeeRegex.find(combined)?.groupValues?.getOrNull(1)?.trim()
+            ?.takeIf { isUsefulPayee(it) }?.let { return it }
+
         // GPay sometimes uses payee name directly as notification title (e.g., title="Swiggy", text="Paid ₹340")
         val cleanedTitle = title.replace(amountRegex, "").trim()
         val genericTitles = setOf(
             "google pay", "gpay", "phonepe", "bhim", "payment successful",
+            "payment complete", "payment completed", "bill payment", "bill paid",
+            "bill payment successful", "recharge successful",
             "money sent", "money received", "paid", "received", "upi payment", "refund received"
         )
         if (cleanedTitle.length >= 2 &&

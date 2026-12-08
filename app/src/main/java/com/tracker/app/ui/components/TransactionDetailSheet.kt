@@ -90,6 +90,7 @@ fun TransactionDetailSheet(
     var noteText by remember(tx.id) { mutableStateOf(tx.note) }
     var selectedType by remember(tx.id) { mutableStateOf(tx.type) }
     var selectedCategoryId by remember(tx.id) { mutableStateOf(tx.categoryId) }
+    var selectedTimestamp by remember(tx.id) { mutableStateOf(tx.timestamp) }
     var showRawSms by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -115,7 +116,7 @@ fun TransactionDetailSheet(
             ) {
                 Column {
                     Text(
-                        text = DateTimeUtils.formatFullDateTime(tx.timestamp),
+                        text = DateTimeUtils.formatFullDateTime(selectedTimestamp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -173,6 +174,12 @@ fun TransactionDetailSheet(
                     )
                 }
             }
+
+            DateTimePickerRow(
+                timestampMs = selectedTimestamp,
+                onTimestampChange = { selectedTimestamp = it },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             OutlinedTextField(
                 value = amountText,
@@ -323,6 +330,7 @@ fun TransactionDetailSheet(
                                 merchant = updatedMerchant,
                                 note = noteText.trim(),
                                 categoryId = selectedCategoryId,
+                                timestamp = selectedTimestamp,
                                 confidence = if (selectedCategoryId != null) 1f else 0f
                             )
                         )

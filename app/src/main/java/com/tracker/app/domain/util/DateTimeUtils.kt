@@ -2,8 +2,11 @@ package com.tracker.app.domain.util
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
@@ -12,6 +15,7 @@ object DateTimeUtils {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
     private val monthOnlyFormatter = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
+    private val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
     private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
     private val dayHeaderFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
     private val fullDateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
@@ -44,8 +48,29 @@ object DateTimeUtils {
         }
     }
 
+    fun formatDate(timestampMs: Long): String {
+        return Instant.ofEpochMilli(timestampMs).atZone(zone).format(dateFormatter)
+    }
+
     fun formatTime(timestampMs: Long): String {
         return Instant.ofEpochMilli(timestampMs).atZone(zone).format(timeFormatter)
+    }
+
+    fun toUtcDateMillis(timestampMs: Long, zoneId: ZoneId = zone): Long {
+        val localDate = Instant.ofEpochMilli(timestampMs).atZone(zoneId).toLocalDate()
+        return localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+
+    fun withUpdatedDate(timestampMs: Long, utcDateMillis: Long, zoneId: ZoneId = zone): Long {
+        val pickedDate = Instant.ofEpochMilli(utcDateMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        val existingTime = Instant.ofEpochMilli(timestampMs).atZone(zoneId).toLocalTime()
+        return ZonedDateTime.of(pickedDate, existingTime, zoneId).toInstant().toEpochMilli()
+    }
+
+    fun withUpdatedTime(timestampMs: Long, hour: Int, minute: Int, zoneId: ZoneId = zone): Long {
+        val existingDate = Instant.ofEpochMilli(timestampMs).atZone(zoneId).toLocalDate()
+        val pickedTime = LocalTime.of(hour, minute)
+        return ZonedDateTime.of(existingDate, pickedTime, zoneId).toInstant().toEpochMilli()
     }
 
     fun formatFullDateTime(timestampMs: Long): String {
